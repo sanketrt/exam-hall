@@ -48,7 +48,7 @@ jobs:
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           yes | "$SDKM" --licenses > /dev/null || true
           WANT=$(grep -oP 'compileSdkVersion = \K[0-9]+' app/android/variables.gradle)
-          PKG=$("$SDKM" --list 2>/dev/null | grep -oE "platforms;android-$WANT(\.0)?\b" | sort -uV | head -1)
+          PKG=$("$SDKM" --list 2>/dev/null | awk -F'|' '{gsub(/ /,"",$1); print $1}' | grep -xE "platforms;android-$WANT(\.0)?" | sort -uV | head -1)
           echo "compileSdk $WANT -> installing ${PKG:-nothing found}"; "$SDKM" --list 2>/dev/null | grep -oE "platforms;android-[0-9.]+" | sort -uV | tail -4
           [ -n "$PKG" ] && "$SDKM" "$PKG" > /dev/null
 
