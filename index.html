@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/vendor/peerjs.min.js"></script>
 </head>
 <body>
 <canvas id="bgfx" aria-hidden="true"></canvas>
@@ -32,6 +32,13 @@
       <div class="kick">Multiplayer</div>
       <h1>One teacher.<br><span class="hl">Everyone else is <span class="wob">cheating.</span></span></h1>
       <p class="lead">Sneak around the exam hall, copy answers from the topper and get back to your seat before the bell, all without walking into the teacher's vision.</p>
+      <div class="heroCta">
+        <button id="playNow" class="primary big">Play now</button>
+        <a id="apkBtn" class="apkBtn" href="https://github.com/sanketrt/exam-hall/releases/latest/download/ExamHall.apk" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 17v2.5h14V17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span><b>Download for Android</b><small id="apkMeta">APK</small></span>
+        </a>
+      </div>
     </div>
     <div class="card play">
       <label class="field"><span>Your name</span><input id="nameIn" maxlength="16" placeholder="e.g. Sam" autocomplete="off"></label>

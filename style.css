@@ -640,3 +640,16 @@ header{background:rgba(13,16,22,.94)}
 .fxChip{background:rgba(12,14,19,.93)}
 .modal{background:rgba(6,8,11,.78)}
 #intro{background:rgba(8,9,11,.82)}
+.heroCta{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch;margin-top:18px}
+.heroCta .big{min-width:150px}
+.apkBtn{display:inline-flex;align-items:center;gap:10px;padding:9px 18px 9px 14px;border-radius:14px;text-decoration:none;color:var(--text);background:linear-gradient(180deg,#262c37,#1b2029);border:1px solid #3a4250;box-shadow:0 4px 0 #0b0d11;transition:transform .15s var(--spring),border-color .15s}
+.apkBtn:hover{border-color:#5a6474;transform:translateY(-1px)}
+.apkBtn:active{transform:translateY(2px);box-shadow:0 1px 0 #0b0d11}
+.apkBtn svg{width:26px;height:26px;color:#7fd99e;flex:none}
+.apkBtn span{display:flex;flex-direction:column;line-height:1.15}
+.apkBtn b{font:600 16px var(--fd)}
+.apkBtn small{font-size:12px;color:var(--dim)}
+body.inapp .apkBtn,body.inapp #playNow{display:none}
+@keyframes cardGlow{0%{box-shadow:0 0 0 0 rgba(240,201,74,.55)}100%{box-shadow:0 0 0 18px rgba(240,201,74,0)}}
+.card.play.glow{animation:cardGlow .9s ease-out}
+@media(max-width:900px){.heroCta{justify-content:center}}

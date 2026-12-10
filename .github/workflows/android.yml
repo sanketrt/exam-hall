@@ -1,0 +1,81 @@
+name: Android APK
+
+# Builds a signed APK of the game whenever the game changes, and publishes it as the latest GitHub release.
+# The website's "Download for Android" button always points at the newest one.
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'guide.html', 'style.css', 'site.webmanifest', 'js/**', 'img/**', 'app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the signing key is set up
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::notice::No signing key secrets yet (see app/README.md), skipping the APK build."; echo "HAS_KEY=false" >> "$GITHUB_ENV"; else echo "HAS_KEY=true" >> "$GITHUB_ENV"; fi
+
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+        if: env.HAS_KEY == 'true'
+
+      - name: Put the website inside the app
+        if: env.HAS_KEY == 'true'
+        working-directory: app
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Build and sign the APK
+        if: env.HAS_KEY == 'true'
+        working-directory: app/android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          echo "$KS" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          rm -f "$ANDROID_KEYSTORE_FILE"
+
+      - name: Publish as the latest release
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="1.0.${{ github.run_number }}"
+          cp app/android/app/build/outputs/apk/release/app-release.apk ExamHall.apk
+          gh release create "v$V" ExamHall.apk --latest --title "Exam Hall $V" \
+            --notes "Android build of ${GITHUB_SHA::7}. To install: open ExamHall.apk on your phone and allow installs from your browser when asked."
+          # keep only the 5 newest builds
+          gh release list --limit 100 --json tagName --jq '.[5:][].tagName' | xargs -r -n1 gh release delete --cleanup-tag --yes

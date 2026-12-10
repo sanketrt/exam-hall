@@ -1,6 +1,10 @@
 import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPEED, CELL, angDiff } from './sim.js';
 import * as net from './net.js';
 import { qrCanvas, scanQR } from './qr.js';
+// Inside the Android app the page lives at https://localhost, so anything shared with other people points at the website.
+const IN_APP = !!window.Capacitor?.isNativePlatform?.();
+const SITE = IN_APP ? 'https://sanketr.com/exhall/' : location.origin + location.pathname;
+if (IN_APP) { document.body.classList.add('inapp'); for (const a of document.querySelectorAll('a[href="guide"]')) { a.href = 'guide.html'; a.removeAttribute('target'); } }
 import { draw, toWorld } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
@@ -152,7 +156,7 @@ function renderLobby() {
   const m = app.lobby, host = app.isHost, me = m.players.find(p => p.pid === app.pid);
   const share = $('#share'); share.replaceChildren();
   if (m.code) {
-    const link = location.origin + location.pathname + '?room=' + m.code;
+    const link = SITE + '?room=' + m.code;
     const copyBtn = el('button', { className: 'small', textContent: 'Copy invite link', onclick: () => { navigator.clipboard?.writeText(link); copyBtn.textContent = 'Copied ✓'; setTimeout(() => copyBtn.textContent = 'Copy invite link', 1500); } });
     share.append(el('span', { className: 'code', textContent: m.code, title: 'Room code' }), copyBtn);
   } else share.append(el('span', { className: 'code nearby', textContent: 'Nearby game', title: 'Players join by QR, no internet needed' }));
@@ -683,6 +687,13 @@ $('#nameIn').addEventListener('change', () => localStorage.setItem('examhall-nam
 const needName = () => { if (!$('#nameIn').value.trim()) { homeMsg('Enter your name first.', true); $('#nameIn').focus(); return false; } localStorage.setItem('examhall-name', $('#nameIn').value.trim()); return true; };
 $('#createBtn').onclick = () => needName() && createRoom();
 $('#nearbyBtn').onclick = () => needName() && createRoom(true);
+$('#playNow').onclick = () => { const c = $('.card.play'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => ($('#nameIn').value.trim() ? $('#createBtn') : $('#nameIn')).focus(), 350); c.classList.remove('glow'); void c.offsetWidth; c.classList.add('glow'); };
+// Android download: show the newest release's version and size (GitHub's API), and only once a build exists.
+if (!IN_APP) fetch('https://api.github.com/repos/sanketrt/exam-hall/releases/latest').then(r => r.ok ? r.json() : null).then(rel => {
+  const a = rel?.assets?.find(x => x.name.endsWith('.apk')); if (!a) return;
+  const b = $('#apkBtn'); b.href = a.browser_download_url; b.hidden = false;
+  $('#apkMeta').textContent = `v${rel.tag_name.replace(/^v/, '')} · ${(a.size / 1048576).toFixed(1)} MB · APK`;
+}).catch(() => {});
 
 /* ---------------- nearby play by QR ---------------- */
 let qrStop = null, qrCancel = null;
@@ -707,10 +718,10 @@ async function qrHost() {
   let offer;
   try { offer = await net.qrOffer(); } catch (e) { qrMsg(e.message || String(e), true); return; }
   qrCancel = offer.cancel;
-  await qrShow(location.origin + location.pathname + '#join=' + offer.text, 270);
+  await qrShow(SITE + '#join=' + offer.text, 270);
   const scanReply = () => {
     $('#qrText').textContent = 'Step 2 of 2: scan the code now showing on their phone.';
-    qrButtons(el('button', { textContent: 'Back to invite', onclick: () => { qrClean(); qrShow(location.origin + location.pathname + '#join=' + offer.text, 270); $('#qrText').textContent = 'Step 1 of 2: on their phone, scan this.'; qrButtons(el('button', { className: 'primary', textContent: 'Next: scan their reply', onclick: scanReply })); qrMsg(''); } }));
+    qrButtons(el('button', { textContent: 'Back to invite', onclick: () => { qrClean(); qrShow(SITE + '#join=' + offer.text, 270); $('#qrText').textContent = 'Step 1 of 2: on their phone, scan this.'; qrButtons(el('button', { className: 'primary', textContent: 'Next: scan their reply', onclick: scanReply })); qrMsg(''); } }));
     qrScan(text => {
       qrMsg('Connecting…');
       offer.accept(text).then(() => {
@@ -758,4 +769,4 @@ setNeedTxt(DEFAULTS.needPct);
 const flash = sessionStorage.getItem('examhall-msg');
 if (flash) { sessionStorage.removeItem('examhall-msg'); homeMsg(flash, true); history.replaceState(null, '', location.pathname); $('#codeIn').value = ''; }
 show('home');
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!IN_APP && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

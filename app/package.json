@@ -1,0 +1,17 @@
+{
+  "name": "exam-hall-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Android app shell for Exam Hall (Capacitor). The game itself is the website in the folder above.",
+  "scripts": {
+    "web": "node copy-web.mjs",
+    "sync": "node copy-web.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/core": "9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1"
+  }
+}

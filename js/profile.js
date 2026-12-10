@@ -2,7 +2,9 @@ import cfg from './firebase-config.js';
 import { FREE, TOOLS, SLOTS, itemKey, defaultLook, cleanLook } from './looks.js';
 
 const FB = '10.12.2', START_COINS = 100, LKEY = 'examhall-profile', HKEY = 'examhall-history';
-export const configured = !!cfg;
+// Google blocks its sign-in pop-up inside app WebViews, so the Android app plays as a guest for now.
+export const inApp = !!window.Capacitor?.isNativePlatform?.();
+export const configured = !!cfg && !inApp;
 const blank = () => ({ coins: START_COINS, inv: Object.fromEntries(Object.keys(TOOLS).map(t => [t, 0])), owned: [...FREE], look: { student: defaultLook('student'), teacher: defaultLook('teacher') }, use: Object.fromEntries(Object.keys(TOOLS).map(t => [t, false])), stats: { games: 0, passes: 0, caught: 0, teacherGames: 0, teacherWins: 0, coinsEarned: 0 } });
 function normalize(d) {
   const b = blank(), o = { ...b, ...d };

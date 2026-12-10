@@ -1,0 +1,7 @@
+{
+  "appId": "com.sanketr.examhall",
+  "appName": "Exam Hall",
+  "webDir": "www",
+  "backgroundColor": "#101215",
+  "android": { "allowMixedContent": false }
+}
