@@ -47,7 +47,7 @@ function fixTeacher() {
 function sendTo(pid, m) { if (pid === 'h') clientMsg(m); else { const c = H.conns.get(pid); if (c?.open) c.send(m); } }
 function lobbyMsg(reset) {
   const cheaters = Math.max(0, H.players.length - 1);
-  return { type: 'lobby', code: app.code, players: H.players.map(({ pid, name, bot, noTeach }) => ({ pid, name, bot: !!bot, noTeach: !!noTeach, host: pid === 'h' })), teacher: H.teacher, S: H.S, size: roomSize(H.S, cheaters), inGame: H.state !== 'lobby', reset: !!reset };
+  return { type: 'lobby', code: app.code, players: H.players.map(({ pid, name, bot, noTeach, looks }) => ({ pid, name, bot: !!bot, noTeach: !!noTeach, host: pid === 'h', looks })), teacher: H.teacher, S: H.S, size: roomSize(H.S, cheaters), inGame: H.state !== 'lobby', reset: !!reset };
 }
 function broadcastLobby(reset) { const m = lobbyMsg(reset); for (const p of H.players) if (!p.bot) sendTo(p.pid, m); }
 function hostMsg(pid, m) {
