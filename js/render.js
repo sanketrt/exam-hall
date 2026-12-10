@@ -8,11 +8,11 @@ export function camera(L, cw, ch) {
 }
 export const toWorld = (cam, px, py) => [(px - cam.ox) / cam.sc, (py - cam.oy) / cam.sc];
 
-const LAYERS = [[1, 0.35], ...Array.from({ length: 11 }, (_, i) => [0.96 - i * 0.04, 0.18])];
+const LAYERS = [[1, 1]];
 function torch(c, T, S, rad, rgb, k, far) {
   for (const [w, a] of LAYERS) {
     const g = c.createRadialGradient(T.x, T.y, 0, T.x, T.y, rad);
-    g.addColorStop(0, `rgba(${rgb},${a * k})`); g.addColorStop(0.45, `rgba(${rgb},${a * k})`); g.addColorStop(1, `rgba(${rgb},${a * k * far})`);
+    g.addColorStop(0, `rgba(${rgb},${a * k})`); g.addColorStop(0.15, `rgba(${rgb},${a * k})`); g.addColorStop(1, `rgba(${rgb},${a * k * far})`);
     cone(c, T, S, rad, w); c.fillStyle = g; c.fill();
   }
 }
@@ -56,7 +56,7 @@ export function draw(canvas, v, time) {
   const td = L.tdesk; ctx.fillStyle = '#4a321c'; ctx.fillRect(td.x, td.y, td.w, td.h);
   for (const d of L.desks) { ctx.fillStyle = '#b08a5a'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.fillStyle = '#efe9dc'; ctx.fillRect(d.x + 0.4, d.y + 0.12, 0.4, 0.3); }
   const T = v.teacher, rad = S.range * CELL;
-  if (!teach) { torch(ctx, T, S, rad, '70,230,120', 0.12, 0.15); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.55)'; ctx.lineWidth = 0.05; ctx.stroke(); }
+  if (!teach) { torch(ctx, T, S, rad, '70,230,120', 0.24, 0.3); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.55)'; ctx.lineWidth = 0.05; ctx.stroke(); }
   for (const s of v.students) person(ctx, s, time, s.me);
   person(ctx, { x: T.x, y: T.y, face: T.aim, teacher: true, num: 0 }, time, teach);
   if (teach) {
@@ -66,7 +66,7 @@ export function draw(canvas, v, time) {
     dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, dark.width, dark.height);
     dc.fillStyle = 'rgba(0,0,0,.93)'; dc.fillRect(0, 0, dark.width, dark.height);
     dc.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr); dc.globalCompositeOperation = 'destination-out';
-    torch(dc, T, S, rad, '0,0,0', 1, 0.3); dc.fillStyle = '#000'; dc.beginPath(); dc.arc(T.x, T.y, 0.7, 0, 2 * PI); dc.fill();
+    torch(dc, T, S, rad, '0,0,0', 1, 0.5); dc.fillStyle = '#000'; dc.beginPath(); dc.arc(T.x, T.y, 0.7, 0, 2 * PI); dc.fill();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0);
     ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
     cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.12)'; ctx.lineWidth = 0.04; ctx.stroke();
