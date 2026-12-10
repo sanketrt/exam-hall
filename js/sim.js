@@ -1,4 +1,4 @@
-import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, trapSpotOk, smogRange, STUN_SECS, stunRange } from './looks.js';
+import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, trapSpotOk, smogRange, STUN_SECS, stunRange, THROW, BLAST, NADE_FLY, throwPath } from './looks.js';
 export const CELL = 2, FRONT = 3, R = 0.28, SPEED = 3, TSPEED = 3.2, COPY_DIST = 2.2, BOARD = 0.35;
 export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 5, examMin: 5, angle: 70, range: 4, needPct: 60, tools: true };
 export const LIMITS = { rows: [2, 12], cols: [2, 12], questions: [1, 20], copySecs: [1, 120], examMin: [1, 30], angle: [10, 180], range: [1, 20], needPct: [1, 100] };
@@ -155,7 +155,7 @@ export class Game {
     this.byNum = new Map(this.students.map(s => [s.num, s]));
     this.bino = this.S.tools && !!tp.tools?.binoculars;
     if (this.bino) this.S.range += BINO_RANGE;
-    this.baseRange = this.S.range; this.smogUntil = -1; this.stunUntil = -1; this.traps = []; this.alarms = [];
+    this.baseRange = this.S.range; this.smogUntil = -1; this.stunUntil = -1; this.traps = []; this.alarms = []; this.nades = []; this.blasts = []; this.nadeId = 0;
     const tt = this.S.tools ? tp.tools || {} : {};
     this.teacher = { pid: teacherPid, name: tp.name, bot: !!tp.bot, look: cleanLook('teacher', tp.looks?.teacher), skates: !!tt.skates, drink: !!tt.drink, spd: TSPEED * (tt.skates ? SKATE_MUL : 1), boostUntil: -1, traps: tt.trap ? TRAP_N : 0, x: this.L.W / 2, y: 1.9, aim: PI / 2, lastIn: null, lastMove: -9, ai: tp.bot ? newTeacherAI(rnd) : null };
     this.cap = cheaters.length; this.need = max(1, ceil(this.S.needPct / 100 * this.cap));
@@ -220,8 +220,10 @@ export class Game {
   boost(o) { return this.now < o.boostUntil ? DRINK_MUL : 1; }
   use(o, item, isT) {
     if (item === 'drink' && o.drink) { o.drink = false; o.boostUntil = this.now + DRINK_SECS; return true; }
-    if (item === 'stun' && !isT && o.stun && this.now >= this.stunUntil) { o.stun = false; this.stunUntil = this.now + STUN_SECS; return true; }
-    if (item === 'smog' && !isT && o.smog && this.now >= this.smogUntil) { o.smog = false; this.smogUntil = this.now + SMOG_SECS; return true; }
+    if ((item === 'stun' || item === 'smog') && !isT && o[item] && !(o.trappedUntil > this.now)) {
+      o[item] = false; const T = this.teacher, to = throwPath(this.L, o.x, o.y, o.face ?? -PI / 2, T.x, T.y);
+      this.nades.push({ id: ++this.nadeId, kind: item, by: o.num, x0: o.x, y0: o.y, x: to.x, y: to.y, t0: this.now }); return true;
+    }
     if (item === 'trap' && isT && o.traps > 0 && this.traps.length < 6 && trapSpotOk(this.L, o.x, o.y) && this.traps.every(t => hypot(t.x - o.x, t.y - o.y) > 0.8)) { o.traps--; this.traps.push({ x: o.x, y: o.y }); return true; }
     return false;
   }
@@ -307,6 +309,13 @@ export class Game {
   tick(dt) {
     if (this.over) return;
     this.now += dt; this.timeLeft -= dt;
+    for (const n of this.nades) if (this.now - n.t0 >= NADE_FLY) {
+      const T = this.teacher, hit = hypot(T.x - n.x, T.y - n.y) <= BLAST;
+      if (hit && n.kind === 'stun') this.stunUntil = Math.max(this.stunUntil, this.now + STUN_SECS);
+      if (hit && n.kind === 'smog') this.smogUntil = Math.max(this.smogUntil, this.now + SMOG_SECS);
+      this.blasts.push({ id: n.id, kind: n.kind, by: n.by, x: n.x, y: n.y, hit, until: this.now + 1.2 }); n.done = true;
+    }
+    this.nades = this.nades.filter(n => !n.done); this.blasts = this.blasts.filter(b => this.now < b.until);
     this.S.range = Math.min(smogRange(this.baseRange, this.smogUntil - this.now), stunRange(this.baseRange, this.stunUntil - this.now));
     if (this.teacher.bot && !(this.now < this.stunUntil)) this.botTeacher(dt);
     for (const s of this.students) if (s.bot && !s.out) this.botCheater(s, dt);
@@ -369,6 +378,8 @@ export class Game {
       o.alarms = this.alarms.map(a => [r2(a.x), r2(a.y), r2(a.until - this.now)]);
       if (this.now < me.trappedUntil) o.trapped = r2(me.trappedUntil - this.now);
     }
+    if (this.nades.length) o.nades = this.nades.map(n => [n.id, n.kind === 'stun' ? 1 : 0, r2(n.x0), r2(n.y0), r2(n.x), r2(n.y), r2(Math.min(1, (this.now - n.t0) / NADE_FLY))]);
+    if (this.blasts.length) o.blasts = this.blasts.map(b => [b.id, b.kind === 'stun' ? 1 : 0, r2(b.x), r2(b.y), b.hit ? 1 : 0, r2(b.until - this.now), !isT && me && b.by === me.num ? 1 : 0]);
     if (isT) o.flags = this.flags;
     else if (me) {
       const src = me.copy && this.students[me.copy.src];

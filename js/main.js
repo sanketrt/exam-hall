@@ -235,6 +235,7 @@ function toast(txt, cls = '') { const ic = Object.keys(TOAST_ICON).find(e => txt
 function onSnap(m) {
   const v = app.view, p = v.snap || {};
   if (m.stun > 0 && !(p.stun > 0)) { v.stunFlash = 0; if (v.role === 'teacher') { toast('💥 Stunned! You can\'t see or move', 'r'); sfx('stunHit'); } else { toast('💥 Flashbang! The teacher is frozen: go!', 'g'); sfx('stun'); } }
+  for (const [id, , , , hit, , mine] of m.blasts || []) if (mine && !(v.seenBlast ||= new Set()).has(id)) { v.seenBlast.add(id); if (!hit) { toast('💨 Missed! Grenades only work within about 2 desks: face the teacher and throw', 'y'); sfx('puff'); } }
   if (m.smog > 0 && !(p.smog > 0)) { toast(v.role === 'teacher' ? '💨 Smog! You can barely see for a few seconds' : '💨 Smog! The teacher is half blind: move now', v.role === 'teacher' ? 'r' : 'g'); sfx('smog'); }
   if (m.trapped > 0 && !(p.trapped > 0)) { toast('🪤 Trapped! Stuck for a moment, and the teacher heard it', 'r'); sfx('snap'); buzz(120); }
   if (v.role === 'teacher' && (m.alarms?.length || 0) > (p.alarms?.length || 0)) { toast('🪤 Snap! Someone stepped in a trap', 'g'); sfx('alarm'); }
@@ -298,7 +299,7 @@ function frame(ts) {
   if (v.danger === 2 && v.prevDanger !== 2) { sfx('seen'); buzz([70, 50, 70]); } v.prevDanger = v.danger;
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, stunT: v.stunT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, stunT: v.stunT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, nades: snap?.nades, blasts: snap?.blasts, aimNade: v.role === 'cheater' && !!(snap?.items?.smog || snap?.items?.stun), trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
   for (const f of v.floats) f.t += dt; v.floats = v.floats.filter(f => f.t < 1.4);
   hud(v);
 }
@@ -461,8 +462,7 @@ cb.addEventListener('contextmenu', e => e.preventDefault());
 function useIt(item) {
   const v = app.view;
   if (!v || !v.items[item] || (v.out && item !== 'smog')) return;
-  if (item === 'smog' && v.snap?.smog > 0) { toast('Smog is already in the air', 'y'); return; }
-  if (item === 'stun' && v.snap?.stun > 0) { toast('The teacher is already stunned', 'y'); return; }
+  if (item === 'smog' || item === 'stun') { if (v.snap?.trapped > 0) { toast("You can't throw while trapped", 'y'); return; } toHost({ type: 'use', item }); sfx('throw'); return; }
   if (item === 'trap') {
     const me = v.me;
     if (!trapSpotOk(v.L, me.x, me.y) || (v.snap?.traps || []).some(([x, y]) => Math.hypot(x - me.x, y - me.y) < 0.8)) { toast('Drop traps in an aisle, away from desks and other traps', 'y'); return; }

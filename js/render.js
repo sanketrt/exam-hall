@@ -1,5 +1,5 @@
 import { CELL, BOARD } from './sim.js';
-import { bodyColor, drawHead, drawBody, drawDesk, SMOG_SECS as SMOG_T, SMOG_LINGER, STUN_SECS } from './looks.js';
+import { bodyColor, drawHead, drawBody, drawDesk, SMOG_SECS as SMOG_T, SMOG_LINGER, STUN_SECS, BLAST, throwPath } from './looks.js';
 const { PI, cos, sin, max, min } = Math;
 let dark = null;
 
@@ -114,7 +114,24 @@ export function draw(canvas, v, time) {
     const me = v.students.find(s => s.me);
     if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, 0.55, -PI / 2, -PI / 2 + 2 * PI * min(1, v.copyFrac)); ctx.strokeStyle = '#f0c94a'; ctx.lineWidth = 0.1; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt'; }
   }
+  if (v.aimNade && meS && !v.out) { // where a grenade would land from here, green if the teacher is in the blast
+    const to = throwPath(L, meS.x, meS.y, meS.face ?? -PI / 2, T.x, T.y), ok = Math.hypot(T.x - to.x, T.y - to.y) <= BLAST, col = ok ? '90,230,130' : '255,255,255';
+    ctx.save(); ctx.setLineDash([0.12, 0.14]); ctx.lineDashOffset = -time * 0.8; ctx.lineWidth = 0.05; ctx.strokeStyle = `rgba(${col},${ok ? 0.75 : 0.28})`;
+    const mx = (meS.x + to.x) / 2, my = (meS.y + to.y) / 2 - Math.hypot(to.x - meS.x, to.y - meS.y) * 0.25;
+    ctx.beginPath(); ctx.moveTo(meS.x, meS.y); ctx.quadraticCurveTo(mx, my, to.x, to.y); ctx.stroke();
+    ctx.beginPath(); ctx.arc(to.x, to.y, BLAST, 0, 2 * PI); ctx.fillStyle = `rgba(${col},${ok ? 0.12 : 0.04})`; ctx.fill(); ctx.stroke(); ctx.restore();
+  }
   person(ctx, { x: T.x, y: T.y, face: T.aim, teacher: true, num: 0, look: v.tlook }, time, teach);
+  for (const [, k, x0, y0, x1, y1, f] of v.nades || []) { // grenade in flight: an arc with a spinning can
+    const x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f - sin(f * PI) * 0.9;
+    ctx.beginPath(); ctx.ellipse(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + 0.1, 0.14, 0.07, 0, 0, 2 * PI); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(time * 14); ctx.fillStyle = k ? '#dfe3ea' : '#6f8a4a'; ctx.fillRect(-0.09, -0.13, 0.18, 0.26); ctx.fillStyle = '#333'; ctx.fillRect(-0.05, -0.18, 0.1, 0.06); ctx.restore();
+  }
+  for (const [, k, x, y, hit, rem] of v.blasts || []) { // burst where it landed; a miss just puffs
+    const f = 1 - rem / 1.2, a = max(0, 1 - f);
+    ctx.beginPath(); ctx.arc(x, y, 0.2 + f * BLAST, 0, 2 * PI); ctx.strokeStyle = k ? `rgba(255,250,220,${a})` : `rgba(200,203,210,${a})`; ctx.lineWidth = 0.12 * a + 0.02; ctx.stroke();
+    if (!hit) { const g = ctx.createRadialGradient(x, y, 0, x, y, 0.5 + f * BLAST * 0.8); g.addColorStop(0, `rgba(190,193,200,${a * 0.5})`); g.addColorStop(1, 'rgba(190,193,200,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 0.5 + f * BLAST * 0.8, 0, 2 * PI); ctx.fill(); }
+  }
   if (teach) {
     if (!dark) dark = document.createElement('canvas');
     if (dark.width !== canvas.width || dark.height !== canvas.height) { dark.width = canvas.width; dark.height = canvas.height; }

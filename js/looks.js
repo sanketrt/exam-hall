@@ -4,8 +4,8 @@ const { PI, cos, sin } = Math;
 export const TOOLS = {
   skates: { name: 'Skates', icon: '🛼', price: 30, role: 'any', desc: 'Move 30% faster for a whole exam, as a cheater or as the teacher.' },
   drink: { name: 'Energy drink', icon: '⚡', price: 15, role: 'any', desc: 'Drink it mid-exam for a 6-second sprint (+70% speed). Press F or tap its button.' },
-  smog: { name: 'Smog grenade', icon: '💨', price: 40, role: 'cheater', desc: 'Throw it mid-exam: the teacher\'s vision shrinks to 1 desk for 5 seconds. Press G or tap its button.' },
-  stun: { name: 'Stun grenade', icon: '💥', price: 50, role: 'cheater', desc: 'A flashbang. Press V or tap its button: the teacher is frozen for 2.5 s, blinded at first, and can\'t note anyone until it wears off.' },
+  smog: { name: 'Smog grenade', icon: '💨', price: 40, role: 'cheater', desc: 'Thrown 2 desks the way you face. If it bursts next to the teacher, their vision shrinks to 1 desk for 5 seconds. Press G or tap its button.' },
+  stun: { name: 'Stun grenade', icon: '💥', price: 50, role: 'cheater', desc: 'A flashbang, thrown 2 desks the way you face. If it bursts next to the teacher, they are frozen for 2.5 s, blinded at first, and can\'t note anyone. Press V or tap its button.' },
   trap: { name: 'Trap', icon: '🪤', price: 35, role: 'teacher', desc: '3 hidden traps for one exam. Press T or tap its button to drop one in an aisle. A cheater who walks over it is stuck for 1 s, and you get an alarm.' },
   binoculars: { name: 'Binoculars', icon: '🔭', price: 30, role: 'teacher', desc: 'Your vision reaches 2 desks further for a whole exam.' },
 };
@@ -17,6 +17,20 @@ export const SMOG_RECOVER = 1.2, SMOG_LINGER = 1.6;
 export const smogRange = (base, rem) => rem > 0 ? base - (base - Math.min(base, SMOG_RANGE)) * Math.min(1, rem / SMOG_RECOVER) : base;
 // Stun: teacher frozen for STUN_SECS; blind for STUN_BLIND, then sight returns linearly.
 export const STUN_SECS = 2.5, STUN_BLIND = 1;
+// Grenades are thrown the way you face: they fly THROW units (2 desks), bursting early if they pass the teacher,
+// and only work if the teacher is within BLAST units (under a desk) of the burst.
+export const THROW = 4, BLAST = 1.6, NADE_FLY = 0.55;
+export function throwPath(L, x, y, face, tx, ty) {
+  const dx = Math.cos(face), dy = Math.sin(face);
+  let ex = x, ey = y;
+  for (let d = 0.1; d <= THROW + 1e-9; d += 0.1) {
+    const px = x + dx * d, py = y + dy * d;
+    if (px < 0.3 || px > L.W - 0.3 || py < 0.6 || py > L.H - 0.3) break;
+    ex = px; ey = py;
+    if (tx != null && Math.hypot(px - tx, py - ty) < 0.45) break; // straight at the teacher: bursts on them
+  }
+  return { x: ex, y: ey };
+}
 export const stunRange = (base, rem) => rem > 0 ? base * Math.max(0, Math.min(1, (STUN_SECS - rem - STUN_BLIND) / (STUN_SECS - STUN_BLIND))) : base;
 export const roleOk = (t, role) => TOOLS[t].role === 'any' || TOOLS[t].role === role;
 

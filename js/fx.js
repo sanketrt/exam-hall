@@ -110,6 +110,8 @@ let stepAlt = 0;
 const SFX = {
   // ui
   click: () => tone(700, 0.05, 'triangle', 0.035),
+  throw: () => { noise(0.35, 0.12, 'bandpass', 900, 1.2, 0, 2600); tone(300, 0.15, 'sine', 0.03, 0, 1.8); },
+  puff: () => { noise(0.4, 0.12, 'lowpass', 700, 0.8, 0, 300); },
   pop: () => { tone(520, 0.07, 'triangle', 0.05, 0, 1.5); tone(900, 0.08, 'sine', 0.03, 0.04); },
   buy: () => { noise(0.05, 0.05, 'highpass', 4000); [1319, 1760, 2093].forEach((f, i) => tone(f, 0.18, 'square', 0.022, 0.05 + i * 0.07)); },
   equip: () => { noise(0.12, 0.06, 'bandpass', 1800, 2, 0, 600); tone(660, 0.1, 'triangle', 0.04, 0.05, 1.4); },
