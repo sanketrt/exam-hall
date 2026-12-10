@@ -1,5 +1,6 @@
 import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPEED, CELL, angDiff } from './sim.js';
 import * as net from './net.js';
+import { qrCanvas, scanQR } from './qr.js';
 import { draw, toWorld } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
@@ -25,7 +26,7 @@ function show(id) {
   if (id === 'home') startDemo(); else stopDemo();
   scrollTo(0, 0);
 }
-function setRoomTag(code) { $('#leaveBtn').hidden = false; const t = $('#roomTag'); t.hidden = false; t.replaceChildren('Room ', el('b', { textContent: code })); }
+function setRoomTag(code) { $('#leaveBtn').hidden = false; const t = $('#roomTag'); t.hidden = false; t.replaceChildren(...(code ? ['Room ', el('b', { textContent: code })] : [el('b', { textContent: 'Nearby game' })])); }
 function homeMsg(txt, err) { const m = $('#homeMsg'); m.textContent = txt; m.classList.toggle('err', !!err); }
 const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const avatar = (p, teach) => { const c = el('canvas', { className: 'av' }); requestAnimationFrame(() => preview(c, teach ? 'teacher' : 'student', teach ? p.looks?.teacher : p.looks?.student)); return p.bot ? el('span', { className: 'avw' }, c, el('span', { className: 'botb', textContent: '🤖' })) : el('span', { className: 'avw' }, c); };
@@ -61,11 +62,11 @@ function hostMsg(pid, m) {
     broadcastLobby();
   } else if (H.game && H.inGame.has(pid) && ['in', 'flag', 'handin', 'leavehall', 'use'].includes(m.type)) H.game.input(pid, m);
 }
-async function createRoom() {
+async function createRoom(nearby) {
   const name = cleanName($('#nameIn').value);
-  homeMsg('Creating room…');
+  homeMsg(nearby ? 'Setting up a nearby game…' : 'Creating room…');
   try {
-    const { code, peer } = await net.host({
+    const handlers = {
       onJoin: () => {},
       onMsg: (conn, d) => {
         if (d?.type === 'hello' && !conn.pid) {
@@ -81,10 +82,14 @@ async function createRoom() {
         if (H.game && H.inGame.has(conn.pid)) { H.inGame.delete(conn.pid); H.game.botControl(conn.pid, true); }
         fixTeacher(); broadcastLobby();
       },
-    });
+    };
+    let r = null;
+    if (!nearby) try { r = await net.host(handlers); } catch (e) { if (!['network', 'server-error', 'socket-error', 'socket-closed', 'browser-incompatible'].includes(e.type)) throw e; }
+    if (!r) { r = net.hostNearby(handlers); if (!nearby) toast("No internet, so this is a nearby game: add players by QR", 'y'); }
+    const { code, peer } = r;
     Object.assign(app, { code, peer, isHost: true, pid: 'h' });
     H.players = [{ pid: 'h', name, ...cleanKit(kit()) }]; fixTeacher();
-    history.replaceState(null, '', '?room=' + code);
+    if (code) history.replaceState(null, '', '?room=' + code);
     setRoomTag(code);
     broadcastLobby(true);
   } catch (e) { homeMsg('Could not create a room: ' + (e.message || e.type || e), true); }
@@ -146,9 +151,12 @@ async function joinRoom(code) {
 function renderLobby() {
   const m = app.lobby, host = app.isHost, me = m.players.find(p => p.pid === app.pid);
   const share = $('#share'); share.replaceChildren();
-  const link = location.origin + location.pathname + '?room=' + m.code;
-  const copyBtn = el('button', { className: 'small', textContent: 'Copy invite link', onclick: () => { navigator.clipboard?.writeText(link); copyBtn.textContent = 'Copied ✓'; setTimeout(() => copyBtn.textContent = 'Copy invite link', 1500); } });
-  share.append(el('span', { className: 'code', textContent: m.code, title: 'Room code' }), copyBtn);
+  if (m.code) {
+    const link = location.origin + location.pathname + '?room=' + m.code;
+    const copyBtn = el('button', { className: 'small', textContent: 'Copy invite link', onclick: () => { navigator.clipboard?.writeText(link); copyBtn.textContent = 'Copied ✓'; setTimeout(() => copyBtn.textContent = 'Copy invite link', 1500); } });
+    share.append(el('span', { className: 'code', textContent: m.code, title: 'Room code' }), copyBtn);
+  } else share.append(el('span', { className: 'code nearby', textContent: 'Nearby game', title: 'Players join by QR, no internet needed' }));
+  if (host && !m.inGame) share.append(el('button', { className: 'small' + (m.code ? '' : ' primary'), textContent: m.code ? 'Add nearby player' : 'Add player (QR)', title: 'Pair a phone on the same Wi‑Fi by QR, no internet needed', onclick: qrHost }));
   $('#pCount').textContent = m.players.length;
   const list = $('#playerList'); list.replaceChildren();
   for (const p of m.players) {
@@ -674,6 +682,74 @@ $('#nameIn').value = localStorage.getItem('examhall-name') || '';
 $('#nameIn').addEventListener('change', () => localStorage.setItem('examhall-name', $('#nameIn').value.trim()));
 const needName = () => { if (!$('#nameIn').value.trim()) { homeMsg('Enter your name first.', true); $('#nameIn').focus(); return false; } localStorage.setItem('examhall-name', $('#nameIn').value.trim()); return true; };
 $('#createBtn').onclick = () => needName() && createRoom();
+$('#nearbyBtn').onclick = () => needName() && createRoom(true);
+
+/* ---------------- nearby play by QR ---------------- */
+let qrStop = null, qrCancel = null;
+function qrOpen(title, text) {
+  qrClean(); $('#qrTitle').textContent = title; $('#qrText').textContent = text; $('#qrBox').replaceChildren(); $('#qrBtns').replaceChildren(); qrMsg('');
+  $('#qrModal').hidden = false;
+}
+function qrClean() { qrStop?.(); qrStop = null; }
+function qrClose() { qrClean(); qrCancel?.(); qrCancel = null; $('#qrModal').hidden = true; }
+const qrMsg = (t, err) => { const m = $('#qrMsg'); m.textContent = t; m.classList.toggle('err', !!err); };
+const qrButtons = (...b) => $('#qrBtns').replaceChildren(...b);
+$('#qrClose').onclick = qrClose;
+async function qrShow(text, px) { const box = $('#qrBox'); box.replaceChildren(el('div', { className: 'qrWait', textContent: 'Making a code…' })); box.replaceChildren(await qrCanvas(text, px)); }
+async function qrScan(onText) {
+  qrClean(); qrMsg('Point the camera at the code.');
+  try { qrStop = await scanQR($('#qrBox'), onText); }
+  catch (e) { qrMsg(e.name === 'NotAllowedError' ? 'Camera blocked: allow camera access for this site, then try again.' : e.message || String(e), true); }
+}
+// Host: show an invite, then scan the reply from the joining phone.
+async function qrHost() {
+  qrOpen('Add a nearby player', 'Step 1 of 2: on their phone, scan this with the camera app (or press "Scan the host\'s QR" in Exam Hall).');
+  let offer;
+  try { offer = await net.qrOffer(); } catch (e) { qrMsg(e.message || String(e), true); return; }
+  qrCancel = offer.cancel;
+  await qrShow(location.origin + location.pathname + '#join=' + offer.text, 270);
+  const scanReply = () => {
+    $('#qrText').textContent = 'Step 2 of 2: scan the code now showing on their phone.';
+    qrButtons(el('button', { textContent: 'Back to invite', onclick: () => { qrClean(); qrShow(location.origin + location.pathname + '#join=' + offer.text, 270); $('#qrText').textContent = 'Step 1 of 2: on their phone, scan this.'; qrButtons(el('button', { className: 'primary', textContent: 'Next: scan their reply', onclick: scanReply })); qrMsg(''); } }));
+    qrScan(text => {
+      qrMsg('Connecting…');
+      offer.accept(text).then(() => {
+        qrCancel = null; qrClean(); sfx('equip');
+        $('#qrBox').replaceChildren(el('div', { className: 'qrDone', textContent: '✓' })); $('#qrText').textContent = 'Connected! They will appear in the player list.'; qrMsg('');
+        qrButtons(el('button', { textContent: 'Done', onclick: qrClose }), el('button', { className: 'primary', textContent: 'Add another player', onclick: qrHost }));
+      }).catch(e => { qrMsg(e.message || String(e), true); setTimeout(scanReply, 1800); });
+    });
+  };
+  qrButtons(el('button', { className: 'primary', textContent: 'Next: scan their reply', onclick: scanReply }));
+}
+// Guest: answer the host's invite with a reply code, then wait for the link.
+async function qrGuest(invite) {
+  qrOpen('Join a nearby game', 'Getting ready…');
+  try {
+    const ans = await net.qrAnswer(invite, { onMsg: clientMsg, onClose: () => !app.leaving && goHome('Lost the connection to the host.') });
+    qrCancel = ans.cancel;
+    $('#qrText').textContent = 'Show this to the host: they press "Next: scan their reply" and point their camera here.';
+    await qrShow(ans.text, 270);
+    const slow = setTimeout(() => qrMsg('Still waiting… Check both phones are on the same Wi‑Fi or hotspot.', true), 45000);
+    const { conn, peer } = await ans.ready; clearTimeout(slow);
+    qrCancel = null; qrClose(); sfx('equip');
+    Object.assign(app, { conn, peer, code: '', isHost: false });
+    setRoomTag('');
+    conn.send({ type: 'hello', name: cleanName($('#nameIn').value), ...kit() });
+  } catch (e) { qrMsg(e.message || String(e), true); }
+}
+$('#qrJoinBtn').onclick = () => {
+  if (!needName()) return;
+  if (pendingInvite) { const i = pendingInvite; pendingInvite = null; qrGuest(i); return; }
+  qrOpen('Join a nearby game', "Scan the invite code on the host's screen.");
+  qrScan(text => { if (!net.isInvite(text)) { qrMsg("That's not an invite. Scan the code on the host's screen.", true); return false; } qrGuest(text); });
+};
+let pendingInvite = null;
+if (location.hash.startsWith('#join=')) {
+  pendingInvite = location.hash.slice(6); history.replaceState(null, '', location.pathname);
+  $('#qrJoinBtn').textContent = 'Join the nearby game';
+  if ($('#nameIn').value.trim()) setTimeout(() => $('#qrJoinBtn').click(), 300); else homeMsg('Enter your name, then press "Join the nearby game".');
+}
 $('#joinBtn').onclick = () => needName() && joinRoom($('#codeIn').value);
 $('#codeIn').addEventListener('keydown', e => e.key === 'Enter' && $('#joinBtn').click());
 const qr = new URLSearchParams(location.search).get('room');
@@ -682,3 +758,4 @@ setNeedTxt(DEFAULTS.needPct);
 const flash = sessionStorage.getItem('examhall-msg');
 if (flash) { sessionStorage.removeItem('examhall-msg'); homeMsg(flash, true); history.replaceState(null, '', location.pathname); $('#codeIn').value = ''; }
 show('home');
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

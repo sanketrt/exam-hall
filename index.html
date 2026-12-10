@@ -39,11 +39,13 @@
         <div>
           <div class="label">Start a new game</div>
           <button id="createBtn" class="primary big">Create a room</button>
+          <button id="nearbyBtn" class="linkish">No internet? Host a nearby game</button>
         </div>
         <div class="vr"></div>
         <div>
           <div class="label">Join a friend</div>
           <div class="joinrow"><input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off"><button id="joinBtn" class="big">Join</button></div>
+          <button id="qrJoinBtn" class="linkish">No internet? Scan the host's QR</button>
         </div>
       </div>
       <p id="homeMsg" class="msg"></p>
@@ -185,6 +187,16 @@
     <div id="keysList" class="keysList"></div>
     <p id="keysNote" class="msg"></p>
     <div class="row end"><button id="keysReset">Reset to defaults</button><button id="keysDone" class="primary">Done</button></div>
+  </div>
+</div>
+<div id="qrModal" class="modal" hidden>
+  <div class="modalCard qrCard">
+    <div class="cardHead"><h2 id="qrTitle">Nearby game</h2><button id="qrClose" class="small icon" title="Close">×</button></div>
+    <p id="qrText" class="qrText"></p>
+    <div id="qrBox" class="qrBox"></div>
+    <p id="qrMsg" class="msg"></p>
+    <div id="qrBtns" class="row end"></div>
+    <p class="muted small qrFoot">Both phones need to be on the same Wi‑Fi, or one phone's hotspot. No internet needed.</p>
   </div>
 </div>
 <div id="toasts"></div>

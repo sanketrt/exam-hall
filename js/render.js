@@ -81,10 +81,20 @@ export function draw(canvas, v, time) {
   const ring = v.danger === 2 ? `rgba(255,77,94,${0.7 + 0.3 * sin(time * 12)})` : v.danger === 1 ? '#ffb347' : true;
   for (const [x, y, item] of v.deskItems || []) drawDesk(ctx, item, x, y);
   const trapAt = (x, y, shut, a) => {
-    ctx.save(); ctx.translate(x, y); ctx.globalAlpha = a;
-    ctx.beginPath(); ctx.arc(0, 0, 0.32, 0, 2 * PI); ctx.fillStyle = 'rgba(40,40,44,.75)'; ctx.fill(); ctx.lineWidth = 0.05; ctx.strokeStyle = '#a7adb7'; ctx.stroke();
-    for (let i = 0; i < 10; i++) { const an = i * PI / 5, r1 = shut ? 0.1 : 0.2; ctx.beginPath(); ctx.moveTo(cos(an) * 0.3, sin(an) * 0.3); ctx.lineTo(cos(an + 0.3) * r1, sin(an + 0.3) * r1); ctx.stroke(); }
-    ctx.restore();
+    // classic spring mousetrap from above: wooden board, coil across the middle, brass trigger, U-shaped snap bar
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.2); ctx.globalAlpha = a;
+    const w = 0.42, h = 0.62, rr = (X, Y, W, H, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(X, Y, W, H, r) : ctx.rect(X, Y, W, H); };
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(-w / 2 + 0.03, -h / 2 + 0.05, w, h, 0.05); ctx.fill();
+    ctx.fillStyle = '#c99250'; rr(-w / 2, -h / 2, w, h, 0.05); ctx.fill();
+    ctx.strokeStyle = 'rgba(140,90,40,.6)'; ctx.lineWidth = 0.015;
+    for (const gx of [-0.12, 0.02, 0.13]) { ctx.beginPath(); ctx.moveTo(gx, -h / 2 + 0.04); ctx.quadraticCurveTo(gx + 0.03, 0, gx - 0.01, h / 2 - 0.04); ctx.stroke(); }
+    ctx.fillStyle = '#e3bf55'; rr(-0.08, 0.13, 0.16, 0.11, 0.02); ctx.fill();
+    ctx.strokeStyle = '#7b828e'; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(-w / 2 + 0.02, 0.02); ctx.lineTo(w / 2 - 0.02, 0.02); ctx.stroke();
+    ctx.lineWidth = 0.02; ctx.strokeStyle = '#c4cad4'; for (const cx of [-0.15, -0.11, 0.11, 0.15]) { ctx.beginPath(); ctx.ellipse(cx, 0.02, 0.03, 0.045, 0, 0, 2 * PI); ctx.stroke(); }
+    ctx.strokeStyle = '#e4e8ef'; ctx.lineWidth = 0.035; ctx.lineJoin = 'round'; ctx.beginPath();
+    if (shut) { ctx.moveTo(-0.15, 0.02); ctx.lineTo(-0.15, 0.27); ctx.lineTo(0.15, 0.27); ctx.lineTo(0.15, 0.02); } // snapped down over the trigger
+    else { ctx.moveTo(-0.15, 0.02); ctx.lineTo(-0.15, -0.27); ctx.lineTo(0.15, -0.27); ctx.lineTo(0.15, 0.02); ctx.moveTo(0, -0.27); ctx.lineTo(0, 0.15); } // cocked, held by the wire
+    ctx.stroke(); ctx.restore();
   };
   if (!teach) for (const [x, y] of v.traps || []) trapAt(x, y, false, 0.55);
   const meS = v.students.find(s => s.me);

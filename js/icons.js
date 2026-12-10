@@ -37,6 +37,18 @@ export const ICONS = {
     <rect x="14" y="11" width="10" height="6" rx="1.5" fill="#a3aab4"/>
     <path d="M24 13h5l2 10" stroke="#a3aab4" stroke-width="3" fill="none" stroke-linecap="round"/>
     <circle cx="12" cy="10" r="3.2" fill="none" stroke="#f0c94a" stroke-width="2"/>`),
-  trap: '<span class="emo">🪤</span>',
+  trap: svg(`
+    <g transform="rotate(-12 24 24)">
+      <rect x="11" y="3" width="26" height="42" rx="3" fill="#8a5a2b"/>
+      <rect x="11" y="3" width="26" height="40" rx="3" fill="#d9a35c"/>
+      <path d="M15 8c3 6-1 12 1 18s-1 11 0 15M30 7c-2 7 2 12 0 19s2 10 1 15M22 9c1 4 0 7 1 10" stroke="#c18a45" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path d="M15 25V7.5h18V25" fill="none" stroke="#5d6470" stroke-width="3.4" stroke-linejoin="round"/>
+      <path d="M15 25V7.5h18V25" fill="none" stroke="#dfe4ec" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M12.5 25.5h23" stroke="#6b7380" stroke-width="2.2" stroke-linecap="round"/>
+      <g fill="none" stroke="#c4cad4" stroke-width="1.5"><ellipse cx="15" cy="25.5" rx="2.4" ry="3.2"/><ellipse cx="18" cy="25.5" rx="2.4" ry="3.2"/><ellipse cx="30" cy="25.5" rx="2.4" ry="3.2"/><ellipse cx="33" cy="25.5" rx="2.4" ry="3.2"/></g>
+      <path d="M24 8v25" stroke="#aeb5c0" stroke-width="1.6" stroke-linecap="round"/>
+      <rect x="18.5" y="32" width="11" height="8" rx="1.6" fill="#e6c25a" stroke="#a5852b" stroke-width="1.3"/>
+      <circle cx="24" cy="33" r="1.3" fill="#7d6420"/>
+    </g>`),
 };
 export const icon = (id, cls = '') => { const s = document.createElement('span'); s.className = 'icw ' + cls; s.innerHTML = ICONS[id] || ''; return s; };
