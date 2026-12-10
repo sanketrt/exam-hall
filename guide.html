@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to play · Exam Hall</title>
+<meta name="description" content="The complete guide to Exam Hall: setting up a room, playing as a cheater or the teacher, controls, rules and tips.">
+<meta name="theme-color" content="#121418">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📝</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="guide">
+<header>
+  <a class="brand" href="./"><span class="logo">✎</span>Exam Hall</a>
+  <a class="button primary small" href="./">Play now</a>
+</header>
+
+<div class="gwrap">
+  <nav class="toc" aria-label="Contents">
+    <div class="tocHead">Contents</div>
+    <a href="#idea">The idea</a>
+    <a href="#start">Starting a game</a>
+    <a href="#rules">Exam rules</a>
+    <a href="#cheater">Playing as a cheater</a>
+    <a href="#teacher">Playing as the teacher</a>
+    <a href="#winning">Winning</a>
+    <a href="#controls">Controls</a>
+    <a href="#phone">On your phone</a>
+    <a href="#tips">Tips</a>
+    <a href="#faq">Problems &amp; questions</a>
+  </nav>
+
+  <main class="gmain">
+    <div class="ghero">
+      <div class="kicker">How to play</div>
+      <h1>The Exam Hall guide</h1>
+      <p class="lead">Exam Hall is a multiplayer game for 2 to 40 people in the browser. One player is the teacher, holding a torch in a dark exam hall. Everyone else is a cheater hiding among ordinary students, trying to copy every answer and get back to their seat before the bell without being spotted.</p>
+    </div>
+
+    <section id="idea">
+      <h2>The idea</h2>
+      <div class="roles">
+        <div class="role"><div class="rico t">🔦</div><h3>The teacher</h3><p>One player. Sees only what their torch lights up, and every student shows up as an anonymous ID number. Has to work out who is cheating and write their IDs on a list.</p></div>
+        <div class="role"><div class="rico c">🕵️</div><h3>Cheaters</h3><p>Everyone else, including any bots. They look exactly like the other students. They can see the whole room and where the teacher's torch is pointing.</p></div>
+        <div class="role"><div class="rico y">⭐</div><h3>The topper</h3><p>One NPC student who knows every answer. Cheaters see the topper in yellow; to the teacher they look like anyone else. The obvious person to copy from, so their neighbourhood gets busy.</p></div>
+        <div class="role"><div class="rico n">🧑‍🎓</div><h3>NPC students</h3><p>Fill the rest of the seats. They <b>never leave their seat and never turn their head</b>. They do scribble with a pencil now and then, which is normal and not cheating.</p></div>
+      </div>
+      <p>The cheaters win individually: each one who copies every answer, is back in their own seat when time runs out and is not on the teacher's list <b>passes</b>. The teacher wins if their list catches enough of the cheaters.</p>
+    </section>
+
+    <section id="start">
+      <h2>Starting a game</h2>
+      <div class="two">
+        <figure><img src="img/guide/home.webp" width="680" height="500" alt="The Exam Hall home screen with a name box, a Create a room button and a room code box" loading="lazy"><figcaption>The home screen.</figcaption></figure>
+        <ol class="steps2">
+          <li><b>Type your name.</b> Everyone in the room will see it.</li>
+          <li><b>One person presses Create a room.</b> They become the <i>host</i>: their browser runs the game, and they set the rules.</li>
+          <li><b>Everyone else joins.</b> The host shares the 5-letter room code or the invite link. Friends type the code and press Join, or just open the link.</li>
+          <li><b>No friends around?</b> The host can add bots to play against.</li>
+        </ol>
+      </div>
+      <figure class="wide"><img src="img/guide/lobby.webp" width="1160" height="593" alt="The lobby with the players list on the left and the exam rules on the right, with numbered markers" loading="lazy"><figcaption>The lobby, as seen by the host.</figcaption></figure>
+      <ol class="legend">
+        <li><b>Room code &amp; invite link.</b> Share either one. <i>Copy invite link</i> puts a ready-to-send link on your clipboard.</li>
+        <li><b>The teacher.</b> Marked 🔦 and highlighted in green. Everyone else is a cheater.</li>
+        <li><b>Make teacher</b> (host only). Picks who plays the teacher. Bots can be the teacher too.</li>
+        <li><b>Add a bot</b> (host only). Bots fill in as cheaters (or teacher). The × removes one.</li>
+        <li><b>I won't be the teacher.</b> Anyone can press this to opt out. If you're the teacher, the role passes to someone else.</li>
+        <li><b>Start the exam</b> (host only). Needs at least 2 players.</li>
+        <li><b>Exam rules.</b> The host can change these between rounds. See below.</li>
+      </ol>
+    </section>
+
+    <section id="rules">
+      <h2>Exam rules</h2>
+      <p>The host sets these in the lobby. Everyone else sees them read-only.</p>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Rule</th><th>Default</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>Room</td><td>6 × 6</td><td>Rows and columns of desks. Tick <i>auto</i> to size the room to the number of players (about four seats per cheater).</td></tr>
+            <tr><td>Questions</td><td>5</td><td>How many answers each cheater needs to pass.</td></tr>
+            <tr><td>Copy time</td><td>5 s</td><td>How long you must stay still to copy one answer.</td></tr>
+            <tr><td>Exam length</td><td>5 min</td><td>When the bell rings, the exam ends and the teacher's list is handed in automatically.</td></tr>
+            <tr><td>Torch angle</td><td>70°</td><td>How wide the teacher's torch beam is.</td></tr>
+            <tr><td>Torch range</td><td>4 desks</td><td>How far the beam reaches. It is brightest near the teacher and dims towards the end.</td></tr>
+            <tr><td>Teacher needs</td><td>60 %</td><td>The share of cheaters the teacher must name correctly to win. With 4 cheaters and 60 %, that's 3.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Want a harder game for cheaters? Raise the torch range or angle, or the copy time. Want it easier? Shorten the torch or lengthen the exam.</p>
+    </section>
+
+    <section id="cheater">
+      <h2>Playing as a cheater</h2>
+      <div class="two">
+        <figure><img src="img/guide/intro-cheater.webp" width="440" height="330" alt="Start card reading: You are a Cheater, number 46, with three tips" loading="lazy"><figcaption>When the exam starts, a card tells you your role and your student ID.</figcaption></figure>
+        <div>
+          <p>Your goal, in order:</p>
+          <ol class="steps2">
+            <li><b>Sneak</b> to someone who has an answer you don't.</li>
+            <li><b>Copy</b> it without getting caught, then repeat until you have every answer.</li>
+            <li><b>Get back</b> to your own seat before the bell.</li>
+          </ol>
+          <p>Your student ID (like <b>#46</b>) is what the teacher sees. Keep it off their list.</p>
+        </div>
+      </div>
+      <figure class="wide"><img src="img/guide/cheater-view.webp" width="1280" height="800" alt="The cheater's view of the exam hall with numbered markers" loading="lazy"><figcaption>What a cheater sees.</figcaption></figure>
+      <ol class="legend">
+        <li><b>You.</b> The student with the white ring and the "you" label.</li>
+        <li><b>Your seat.</b> The dashed yellow circle. It blinks while you're away from it.</li>
+        <li><b>The topper</b> in yellow. Knows every answer. Only cheaters see the yellow.</li>
+        <li><b>The teacher.</b> Other cheaters are labelled with their name and how many answers they have.</li>
+        <li><b>The torch.</b> The green cone is everything the teacher can see right now.</li>
+        <li><b>Your answer sheet.</b> One meter per question, your seat status and a hint telling you what to do next.</li>
+        <li><b>The clock.</b> Turns red and pulses in the last 30 seconds.</li>
+      </ol>
+
+      <h3>Moving and your seat</h3>
+      <p>Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys (the joystick on phones). Desks block your way, so use the aisles. When you come back near your seat, it <b>pulls you in like a magnet</b> and turns you to face the board, so you don't have to line yourself up. Walking past your seat along the aisle won't grab you.</p>
+
+      <h3>Copying</h3>
+      <div class="three">
+        <figure><img src="img/guide/prompt.webp" width="380" height="190" alt="A yellow Space / E bubble above the player standing next to the topper" loading="lazy"><figcaption>Next to someone with an answer you lack, a bubble pops up.</figcaption></figure>
+        <figure><img src="img/guide/copying.webp" width="380" height="190" alt="A yellow ring filling around the player while copying" loading="lazy"><figcaption>While you copy, a yellow ring fills around you.</figcaption></figure>
+        <figure><img src="img/guide/meters.webp" width="312" height="155" alt="The answer panel with one meter per question" loading="lazy"><figcaption>Each question has its own meter, and finished ones turn green.</figcaption></figure>
+      </div>
+      <ul class="bul">
+        <li><b>Who you can copy from:</b> the topper, or any cheater who already has an answer you don't. Ordinary students have nothing to copy.</li>
+        <li><b>How:</b> stand still right next to them (sitting beside them counts) and hold <kbd>Space</kbd>. To copy hands-free, press <kbd>E</kbd> once and again to stop. On a phone, hold <b>Copy</b>, or tap it once to keep copying.</li>
+        <li><b>One question at a time.</b> Each takes the copy time (5 seconds by default). Copying carries on to the next question automatically.</li>
+        <li><b>Progress is kept while you stay put.</b> If you stop copying to hide, you keep your progress. Walking away resets the question you were on, and moving also switches hands-free copying off.</li>
+        <li><b>Copying is visible.</b> While copying, your head is turned towards your source and you're holding a pencil. That's exactly what the teacher looks for.</li>
+      </ul>
+
+      <h3>Staying hidden</h3>
+      <div class="two">
+        <figure><img src="img/guide/danger-near.webp" width="1280" height="800" alt="Amber glow around the screen edges with a Teacher nearby warning" loading="lazy"><figcaption><b>Amber:</b> the torch is close to you, or the teacher is standing near you.</figcaption></figure>
+        <figure><img src="img/guide/danger-seen.webp" width="1280" height="800" alt="Red pulsing glow with a warning that the teacher can see you" loading="lazy"><figcaption><b>Red:</b> you're inside the torch. Freeze, and stop copying!</figcaption></figure>
+      </div>
+      <p>Being lit by the torch is not a problem in itself: a student sitting still looks like every other student. What gives you away is <b>walking</b>, <b>copying</b> (head turned, pencil out) or <b>standing in an aisle</b> where no student should be. When the screen goes red, stop and wait for the beam to move on.</p>
+
+      <h3>Before the bell</h3>
+      <p>Be back in your own seat when time runs out, even if you're missing answers. Out of your seat means you fail. The hint box warns you in the last 30 seconds.</p>
+    </section>
+
+    <section id="teacher">
+      <h2>Playing as the teacher</h2>
+      <div class="two">
+        <figure><img src="img/guide/intro-teacher.webp" width="440" height="330" alt="Start card reading: You are the Teacher, with three tips" loading="lazy"><figcaption>The teacher's start card.</figcaption></figure>
+        <div>
+          <p>The room is dark. You only see what your torch lights up, and every student is just an ID number. Somewhere among them are the cheaters.</p>
+          <p><b>The one rule you can rely on:</b> ordinary students never move from their seat and never turn their head. Anyone who does is a cheater.</p>
+        </div>
+      </div>
+      <figure class="wide"><img src="img/guide/teacher-view.webp" width="1280" height="800" alt="The teacher's dark view with a lit torch cone and numbered markers" loading="lazy"><figcaption>What the teacher sees. Student #65 was caught walking and noted.</figcaption></figure>
+      <ol class="legend">
+        <li><b>You.</b> Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. The torch points wherever your mouse is (drag on phones).</li>
+        <li><b>Your torch.</b> Students inside it show their ID. It dims with distance, so walk closer to see the back rows clearly.</li>
+        <li><b>A noted student.</b> Click (or tap) a student to put their ID on your list. They get a red ring. Click again to take them off.</li>
+        <li><b>Your list.</b> It has one slot per cheater, plus a count of how many you need right. Click an ID here to remove it.</li>
+        <li><b>Hand in.</b> Ends the exam early and hands in your list. Otherwise it is handed in at the bell.</li>
+      </ol>
+      <h3>What gives cheaters away</h3>
+      <ul class="bul">
+        <li><b>Walking.</b> The student is moving, with a bobbing walk.</li>
+        <li><b>Copying.</b> The student's head is turned sideways or backwards towards a neighbour, with a pencil out. NPCs scribble too, but always facing the board.</li>
+        <li><b>Out of place.</b> Someone standing in an aisle, or an empty desk where a student should be.</li>
+      </ul>
+      <p class="note">Your list can't hold more IDs than there are cheaters, and wrong names don't count. Note only the students you're sure about.</p>
+    </section>
+
+    <section id="winning">
+      <h2>Winning</h2>
+      <div class="two">
+        <div>
+          <p><b>A cheater passes 😎</b> when all three are true at the bell:</p>
+          <ul class="bul">
+            <li>they have <b>every</b> answer,</li>
+            <li>they are <b>in their own seat</b>, and</li>
+            <li>they are <b>not on the teacher's list</b>.</li>
+          </ul>
+          <p><b>A cheater fails 😓</b> if they're missing answers or out of their seat, and is <b>caught</b> (handcuffs) if they're on the list.</p>
+          <p><b>The teacher wins 🔦</b> if they correctly named at least the required share of cheaters (<i>Teacher needs</i>).</p>
+          <p>The host then presses <b>Back to lobby</b> to set up the next round.</p>
+        </div>
+        <figure><img src="img/guide/results.webp" width="640" height="730" alt="Results screen listing each cheater with sunglasses, handcuffs or a sweating face" loading="lazy"><figcaption>The results screen.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="controls">
+      <h2>Controls</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th></th><th>Keyboard &amp; mouse</th><th>Phone</th></tr></thead>
+          <tbody>
+            <tr><td>Move</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</td><td>Joystick (bottom left)</td></tr>
+            <tr><td>Copy (cheater)</td><td>Hold <kbd>Space</kbd></td><td>Hold <b>Copy</b></td></tr>
+            <tr><td>Hands-free copy</td><td><kbd>E</kbd> to start and stop</td><td>Tap <b>Copy</b> to start, tap <b>Stop</b> to stop</td></tr>
+            <tr><td>Aim torch (teacher)</td><td>Move the mouse</td><td>Drag on the room</td></tr>
+            <tr><td>Note a student</td><td>Click them</td><td>Tap them</td></tr>
+            <tr><td>Remove from list</td><td>Click them again, or the ID in your list</td><td>Tap them again, or the ID in your list</td></tr>
+            <tr><td>End early</td><td><b>Hand in</b> button</td><td><b>Hand in</b> button</td></tr>
+            <tr><td>Leave the room</td><td><b>Leave</b> (top right)</td><td><b>Leave</b> (top right)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="phone">
+      <h2>On your phone</h2>
+      <div class="two phoneRow">
+        <figure class="phoneFig"><img src="img/guide/phone.webp" width="780" height="1560" alt="The game on a phone with a joystick and a Copy button" loading="lazy"></figure>
+        <div>
+          <p>Everything works on phones and tablets. Open the same link in your phone's browser.</p>
+          <ul class="bul">
+            <li>The <b>joystick</b> in the bottom left moves you.</li>
+            <li>The big <b>Copy</b> button pulses when there's someone to copy from. Hold it, or tap it to copy hands-free.</li>
+            <li>As the teacher, <b>drag</b> anywhere on the room to point your torch and <b>tap</b> a student to note them. <b>Hand in</b> sits in the bottom right.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="tips">
+      <h2>Tips</h2>
+      <div class="two">
+        <div class="tipcard c">
+          <h3>🕵️ For cheaters</h3>
+          <ul class="bul">
+            <li>Check your neighbours first. If one is the topper or another cheater, you can copy without leaving your seat.</li>
+            <li>Move while the torch is pointed the other way, and walk the long way round rather than through the beam.</li>
+            <li>Watch for amber: the beam is about to reach you. Stop copying before you're lit, not after.</li>
+            <li>Other cheaters with answers are copy sources too, and they're often less crowded than the topper.</li>
+            <li>Leave enough time to walk back. An empty seat at the bell is an automatic fail.</li>
+          </ul>
+        </div>
+        <div class="tipcard t">
+          <h3>🔦 For the teacher</h3>
+          <ul class="bul">
+            <li>Don't stand still at the front. Walk the aisles: the torch is brighter up close, and cheaters can't hide behind distance.</li>
+            <li>Sweep, then snap back. Cheaters start moving the moment you look away.</li>
+            <li>You can't see who the topper is, but cheaters can. If several heads turn towards the same student, that's probably the topper: keep your torch near them.</li>
+            <li>An empty desk means its student is somewhere they shouldn't be.</li>
+            <li>Keep spare list slots. You can't name more students than there are cheaters.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Problems &amp; questions</h2>
+      <details class="faq"><summary>My friend can't join the room</summary><p>Check the code: it's 5 characters, letters and numbers. The host must keep their tab open, because closing it closes the room. Players connect directly to the host's browser, so some strict networks (some college, office or hotel Wi-Fi) block it. Try mobile data on one side.</p></details>
+      <details class="faq"><summary>What happens if someone leaves mid-exam?</summary><p>A bot takes over their student and plays on. If the host leaves, the room closes and everyone goes back to the start screen.</p></details>
+      <details class="faq"><summary>Can I play alone?</summary><p>Yes. Create a room, add a few bots, and play as either the teacher or a cheater.</p></details>
+      <details class="faq"><summary>Can people join during an exam?</summary><p>They can enter the lobby, and they'll play from the next round.</p></details>
+      <details class="faq"><summary>Is it fair if the host is the teacher?</summary><p>The host's browser runs the game, so a host who opens developer tools could in principle peek. For fair games with strangers, let someone else host. Between friends it doesn't matter.</p></details>
+    </section>
+
+    <div class="gcta"><a class="button primary big" href="./">Start playing →</a></div>
+  </main>
+</div>
+<script>
+const links = [...document.querySelectorAll('.toc a')], byId = new Map(links.map(a => [a.hash.slice(1), a]));
+const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); byId.get(e.target.id)?.classList.add('on'); } }, { rootMargin: '-30% 0px -60% 0px' });
+document.querySelectorAll('.gmain section').forEach(s => io.observe(s));
+</script>
+</body>
+</html>

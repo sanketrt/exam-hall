@@ -319,7 +319,7 @@ export class Game {
     const T = this.teacher, isT = pid === T.pid, me = this.byPid.get(pid), st = [];
     for (const s of this.students) {
       if (isT && !sees(T, s.x, s.y, this.S, 4, 0.8)) continue;
-      const bits = (s.walking ? 1 : 0) | (s.copy ? 2 : 0) | (s.writing > 0 ? 4 : 0) | (s.topper ? 8 : 0) | (isT && s.flagged ? 16 : 0);
+      const bits = (s.walking ? 1 : 0) | (s.copy ? 2 : 0) | (s.writing > 0 ? 4 : 0) | (s.topper && !isT ? 8 : 0) | (isT && s.flagged ? 16 : 0);
       const e = [s.num, r2(s.x), r2(s.y), r2(s.face), bits];
       if (!isT && s.pid) e.push(s.name, s.known.size);
       st.push(e);

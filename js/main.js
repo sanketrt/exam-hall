@@ -217,6 +217,13 @@ function frame(ts) {
   let dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0) + joy.y;
   const teach = v.role === 'teacher', me = v.me, ox = me.x, oy = me.y;
   if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, teach ? TSPEED : SPEED, dt);
+  if (!teach && v.seat) {
+    const sx = v.seat.x - me.x, sy = v.seat.y - me.y, sd = Math.hypot(sx, sy), im = Math.hypot(dx, dy);
+    if (sd > 0.002 && sd < 0.9 && (im < 0.05 || (dx * sx + dy * sy) / (im * sd) > 0.7)) {
+      const st = Math.min(sd, dt * 3 + sd * Math.min(1, dt * 8));
+      if (st >= sd - 0.01) { me.x = v.seat.x; me.y = v.seat.y; } else { me.x += sx / sd * st; me.y += sy / sd * st; }
+    }
+  }
   v.walking = Math.hypot(me.x - ox, me.y - oy) > 1e-4;
   if (v.walking && copyLock) setLock(false);
   if (teach && mouse && cam) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
