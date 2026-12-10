@@ -667,7 +667,7 @@ let histFrom = 'home';
 function menuItem(txt, fn) { return el('button', { textContent: txt, onclick: () => { $('#acctMenu').hidden = true; fn(); } }); }
 $('#acctBtn').onclick = async e => { $('#setMenu').hidden = true;
   e.stopPropagation();
-  if (!P.user) { try { await signIn(); } catch (err) { if (err?.code !== 'auth/popup-closed-by-user') alert('Sign-in failed: ' + (err?.message || err)); } return; }
+  if (!P.user) { try { await signIn(); } catch (err) { if (err?.code !== 'auth/popup-closed-by-user' && !/cancel/i.test(err?.message || '')) alert('Sign-in failed: ' + (err?.message || err)); } return; }
   const m = $('#acctMenu'); m.replaceChildren(
     el('div', { className: 'menuHead', textContent: P.user.email || P.user.displayName }),
     menuItem('📜 History & stats', () => { if (app.screen === 'game') return; histFrom = app.screen; show('history'); openHistory(); }),

@@ -2,9 +2,11 @@ import cfg from './firebase-config.js';
 import { FREE, TOOLS, SLOTS, itemKey, defaultLook, cleanLook } from './looks.js';
 
 const FB = '10.12.2', START_COINS = 100, LKEY = 'examhall-profile', HKEY = 'examhall-history';
-// Google blocks its sign-in pop-up inside app WebViews, so the Android app plays as a guest for now.
+// Inside the Android app Google blocks web pop-ups, so sign-in uses the native account picker
+// (@capacitor-firebase/authentication) and hands its token to the same Firebase web SDK as the website.
 export const inApp = !!window.Capacitor?.isNativePlatform?.();
-export const configured = !!cfg && !inApp;
+const nativeAuth = () => inApp && (window.Capacitor.Plugins?.FirebaseAuthentication || window.Capacitor.registerPlugin?.('FirebaseAuthentication'));
+export const configured = !!cfg;
 const blank = () => ({ coins: START_COINS, inv: Object.fromEntries(Object.keys(TOOLS).map(t => [t, 0])), owned: [...FREE], look: { student: defaultLook('student'), teacher: defaultLook('teacher') }, use: Object.fromEntries(Object.keys(TOOLS).map(t => [t, false])), stats: { games: 0, passes: 0, caught: 0, teacherGames: 0, teacherWins: 0, coinsEarned: 0 } });
 function normalize(d) {
   const b = blank(), o = { ...b, ...d };
@@ -59,8 +61,21 @@ export async function initAuth() {
     });
   } catch (e) { console.warn('Firebase failed to load', e); P.ready = true; emit(); }
 }
-export async function signIn() { const f = await initFb(); await f.signInWithPopup(f.auth, new f.GoogleAuthProvider()); }
-export async function signOutUser() { if (fb) await fb.signOut(fb.auth); }
+export async function signIn() {
+  const f = await initFb();
+  if (!f) throw new Error('Sign-in needs an internet connection.');
+  const na = nativeAuth();
+  if (na) {
+    const r = await na.signInWithGoogle();
+    const tok = r?.credential?.idToken;
+    if (!tok) throw new Error('Google sign-in was cancelled.');
+    await f.signInWithCredential(f.auth, f.GoogleAuthProvider.credential(tok, r.credential.accessToken));
+  } else await f.signInWithPopup(f.auth, new f.GoogleAuthProvider());
+}
+export async function signOutUser() {
+  if (fb) await fb.signOut(fb.auth);
+  try { await nativeAuth()?.signOut(); } catch {} // so the account picker shows again next time
+}
 
 // Testers with unlimited tools (Firebase UIDs: opaque, safe to publish).
 const DEV_UIDS = ['sT8m4qgKFGNqZAR94KI99NaoJ0V2'];

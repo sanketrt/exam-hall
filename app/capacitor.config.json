@@ -3,5 +3,15 @@
   "appName": "Exam Hall",
   "webDir": "www",
   "backgroundColor": "#101215",
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
 }
