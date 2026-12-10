@@ -315,7 +315,7 @@ export class Game {
       s.walking = this.now - s.lastMove < 0.2;
       if (s.pid && !s.out && s.walking && !(this.now < s.trappedUntil)) {
         const k = this.traps.findIndex(t => hypot(t.x - s.x, t.y - s.y) < TRAP_R);
-        if (k >= 0) { const [t] = this.traps.splice(k, 1); s.trappedUntil = this.now + TRAP_SECS; s.x = t.x; s.y = t.y; this.alarms.push({ x: t.x, y: t.y, until: this.now + TRAP_SECS, num: s.num }); }
+        if (k >= 0) { const [t] = this.traps.splice(k, 1); s.trappedUntil = this.now + TRAP_SECS; s.x = t.x; s.y = t.y; this.alarms.push({ x: t.x, y: t.y, until: this.now + Math.max(TRAP_SECS, 2.5), num: s.num }); }
       }
       if (s.pid) {
         if (s.walking) s.prog = null;
