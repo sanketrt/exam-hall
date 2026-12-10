@@ -41,8 +41,13 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
+      # GitHub's Ubuntu runners ship the Android SDK; just make sure the platform this app targets is there.
+      - name: Android SDK platform
         if: env.HAS_KEY == 'true'
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37" > /dev/null
 
       - name: Put the website inside the app
         if: env.HAS_KEY == 'true'
