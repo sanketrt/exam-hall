@@ -1,4 +1,4 @@
-import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, TRAP_SEE, trapSpotOk, smogRange, STUN_SECS, stunRange } from './looks.js';
+import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, trapSpotOk, smogRange, STUN_SECS, stunRange } from './looks.js';
 export const CELL = 2, FRONT = 3, R = 0.28, SPEED = 3, TSPEED = 3.2, COPY_DIST = 2.2, BOARD = 0.35;
 export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 5, examMin: 5, angle: 70, range: 4, needPct: 60, tools: true };
 export const LIMITS = { rows: [2, 12], cols: [2, 12], questions: [1, 20], copySecs: [1, 120], examMin: [1, 30], angle: [10, 180], range: [1, 20], needPct: [1, 100] };
@@ -366,7 +366,6 @@ export class Game {
     this.alarms = this.alarms.filter(a => this.now < a.until);
     if (isT) { o.traps = this.traps.map(t => [r2(t.x), r2(t.y)]); o.alarms = this.alarms.map(a => [r2(a.x), r2(a.y), r2(a.until - this.now)]); }
     else if (me) {
-      o.traps = this.traps.filter(t => hypot(t.x - me.x, t.y - me.y) < TRAP_SEE).map(t => [r2(t.x), r2(t.y)]);
       o.alarms = this.alarms.map(a => [r2(a.x), r2(a.y), r2(a.until - this.now)]);
       if (this.now < me.trappedUntil) o.trapped = r2(me.trappedUntil - this.now);
     }
