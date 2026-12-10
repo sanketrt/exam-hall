@@ -3,7 +3,7 @@ import * as net from './net.js';
 import { draw, toWorld } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
-import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have } from './profile.js';
+import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have, isAdmin, onGrant, adminUsers, adminGrant } from './profile.js';
 import { openShop, shopBack, openHistory, preview } from './shop.js';
 import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
 import { startDemo, stopDemo } from './attract.js';
@@ -585,6 +585,40 @@ document.addEventListener('click', () => $('#setMenu').hidden = true);
 document.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && !b.disabled && b.id !== 'copyBtn' && b.id !== 'muteBtn') sfx('click'); });
 startBackground($('#bgfx'));
 
+/* ---------------- admin: grant coins ---------------- */
+let adminFrom = 'home', adminRows = [];
+onGrant((n, note) => { toast(n >= 0 ? `🎁 You received ${n} coins${note ? ': ' + note : ''}` : `${-n} coins were removed${note ? ': ' + note : ''}`, n >= 0 ? 'g' : 'y'); if (n > 0) sfx('coin'); });
+$('#adminBack').onclick = () => show(adminFrom === 'lobby' && app.lobby ? 'lobby' : adminFrom === 'results' ? 'results' : 'home');
+$('#adminReload').onclick = () => loadAdmin();
+$('#adminSearch').addEventListener('input', () => renderAdmin());
+async function loadAdmin() {
+  const msg = $('#adminMsg'); msg.className = 'msg'; msg.textContent = 'Loading players…';
+  try { adminRows = await adminUsers(); msg.textContent = `${adminRows.length} signed-in player${adminRows.length === 1 ? '' : 's'}.`; }
+  catch (e) { adminRows = []; msg.className = 'msg err'; msg.textContent = e.code === 'permission-denied' ? 'Permission denied: publish the admin Firestore rules first.' : 'Could not load players: ' + e.message; }
+  renderAdmin();
+}
+function renderAdmin() {
+  const q = $('#adminSearch').value.trim().toLowerCase(), list = $('#adminList'); list.replaceChildren();
+  for (const u of adminRows.filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))) {
+    const amt = el('input', { type: 'number', value: 100, step: 10, className: 'adminAmt' }), note = el('input', { placeholder: 'Note (optional)', maxLength: 80, className: 'adminNote' });
+    const coins = el('b', { textContent: u.coins });
+    const give = el('button', { className: 'primary small', textContent: 'Give', onclick: async () => {
+      const n = Math.trunc(+amt.value); if (!n) return;
+      if (!confirm(`${n > 0 ? 'Give' : 'Take'} ${Math.abs(n)} coins ${n > 0 ? 'to' : 'from'} ${u.name || u.email}?`)) return;
+      give.disabled = true;
+      try { await adminGrant(u.uid, n, note.value); u.coins = Math.max(0, u.coins + n); coins.textContent = u.coins + ' (pending)'; toast(`Sent ${n} coins to ${u.name || u.email}`, 'g'); sfx('buy'); note.value = ''; }
+      catch (e) { toast(e.code === 'permission-denied' ? 'Permission denied: publish the admin rules' : 'Failed: ' + e.message, 'r'); }
+      give.disabled = false;
+    } });
+    list.append(el('div', { className: 'adminRow' + (u.uid === P.user?.uid ? ' me' : '') },
+      u.photo ? el('img', { src: u.photo, alt: '', referrerPolicy: 'no-referrer' }) : el('span', { className: 'adminAv', textContent: (u.name || '?')[0] }),
+      el('div', { className: 'adminWho' }, el('b', { textContent: (u.name || '(no name)') + (u.uid === P.user?.uid ? ' (you)' : '') }), el('span', { textContent: u.email || u.uid })),
+      el('div', { className: 'adminCoins' }, '🪙 ', coins, el('span', { textContent: `${u.games} games` })),
+      el('div', { className: 'adminAct' }, amt, note, give)));
+  }
+  if (!list.children.length && adminRows.length) list.append(el('p', { className: 'muted', textContent: 'No players match.' }));
+}
+
 /* ---------------- keyboard controls panel ---------------- */
 let capturing = null;
 function renderKeys() {
@@ -626,6 +660,7 @@ $('#acctBtn').onclick = async e => { $('#setMenu').hidden = true;
     el('div', { className: 'menuHead', textContent: P.user.email || P.user.displayName }),
     menuItem('📜 History & stats', () => { if (app.screen === 'game') return; histFrom = app.screen; show('history'); openHistory(); }),
     menuItem('🛍️ Shop & looks', () => { if (app.screen === 'game') return; const f = app.screen; show('shop'); openShop(f); }),
+    ...(isAdmin() ? [menuItem('🛠️ Admin', () => { if (app.screen === 'game') return; adminFrom = app.screen; show('admin'); loadAdmin(); })] : []),
     menuItem('🪪 Copy my player ID', () => { navigator.clipboard?.writeText(P.user.uid); toast('Player ID copied'); }),
     menuItem('Sign out', () => signOutUser()));
   m.hidden = !m.hidden;

@@ -1,11 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // Each signed-in player can read and write only their own profile and game history.
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.uid in ['sT8m4qgKFGNqZAR94KI99NaoJ0V2']; }
+
+    // Each player reads and writes only their own profile; the admin can read all (to list players).
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read: if isAdmin();
+
       match /games/{gid} {
-        allow read, create: if request.auth != null && request.auth.uid == uid;
+        allow read, create: if signedIn() && request.auth.uid == uid;
+        allow read: if isAdmin();
+      }
+
+      // Coin gifts: only the admin creates them; the owner reads and deletes (claims) them.
+      match /grants/{gid} {
+        allow create: if isAdmin() && request.resource.data.coins is int
+                      && request.resource.data.coins >= -100000 && request.resource.data.coins <= 100000;
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow delete: if signedIn() && request.auth.uid == uid;
       }
     }
   }

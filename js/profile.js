@@ -33,7 +33,7 @@ function save() {
   emit();
   if (P.user) {
     clearTimeout(saveT);
-    const uid = P.user.uid, data = { ...P.data, name: P.user.displayName || '', photo: P.user.photoURL || '' };
+    const uid = P.user.uid, data = { ...P.data, name: P.user.displayName || '', photo: P.user.photoURL || '', email: P.user.email || '' };
     saveT = setTimeout(() => fb.setDoc(fb.doc(fb.db, 'users', uid), { ...data, updated: fb.serverTimestamp() }, { merge: true }).catch(e => console.warn('save failed', e)), 400);
   } else localStorage.setItem(LKEY, JSON.stringify(P.data));
 }
@@ -52,6 +52,7 @@ export async function initAuth() {
         } catch (e) { console.warn('profile load failed', e); P.user = user; }
       } else { P.user = null; P.data = loadLocal(); }
       if (isDev() && !Object.values(P.data.use).some(Boolean)) { for (const t of Object.keys(TOOLS)) P.data.use[t] = true; save(); }
+      watchGrants(user);
       P.ready = true; emit();
     });
   } catch (e) { console.warn('Firebase failed to load', e); P.ready = true; emit(); }
@@ -62,6 +63,36 @@ export async function signOutUser() { if (fb) await fb.signOut(fb.auth); }
 // Testers with unlimited tools (Firebase UIDs: opaque, safe to publish).
 const DEV_UIDS = ['sT8m4qgKFGNqZAR94KI99NaoJ0V2'];
 export const isDev = () => !!P.user && DEV_UIDS.includes(P.user.uid);
+export const isAdmin = isDev;
+
+/* ---------- coin grants: admin leaves a gift doc; the owner's client claims it exactly once ---------- */
+let unGrants = null;
+const grantSubs = new Set();
+export const onGrant = f => grantSubs.add(f);
+function watchGrants(user) {
+  unGrants?.(); unGrants = null;
+  if (!user || !fb) return;
+  unGrants = fb.onSnapshot(fb.collection(fb.db, 'users', user.uid, 'grants'), snap => {
+    for (const d of snap.docs) claim(user, d.ref);
+  }, e => console.warn('grants watch failed', e));
+}
+async function claim(user, ref) {
+  try {
+    // the transaction makes sure two open tabs can't both claim the same gift
+    const g = await fb.runTransaction(fb.db, async tx => { const s = await tx.get(ref); if (!s.exists()) return null; tx.delete(ref); return s.data(); });
+    if (!g || P.user?.uid !== user.uid) return;
+    const n = Math.trunc(Number(g.coins) || 0);
+    P.data.coins = Math.max(0, P.data.coins + n); save();
+    grantSubs.forEach(f => f(n, g.note || ''));
+  } catch (e) { console.warn('claim failed', e); }
+}
+export async function adminUsers() {
+  const q = fb.query(fb.collection(fb.db, 'users'), fb.orderBy('updated', 'desc'), fb.limit(200));
+  return (await fb.getDocs(q)).docs.map(d => { const x = d.data(); return { uid: d.id, name: x.name || '', email: x.email || '', photo: x.photo || '', coins: x.coins ?? 0, games: x.stats?.games ?? 0, updated: x.updated?.toMillis?.() ?? 0 }; });
+}
+export async function adminGrant(uid, coins, note) {
+  await fb.addDoc(fb.collection(fb.db, 'users', uid, 'grants'), { coins: Math.trunc(coins), note: String(note || '').slice(0, 80), by: P.user.uid, at: fb.serverTimestamp() });
+}
 export const have = t => isDev() ? Infinity : P.data.inv[t] || 0;
 export const owns = key => P.data.owned.includes(key);
 export function buyItem(kind, slot, id) {
