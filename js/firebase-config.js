@@ -1,5 +1,10 @@
-// Paste your Firebase web app config here to turn on Google sign-in and cloud saves.
-// Firebase console → Project settings → General → Your apps → SDK setup and configuration → Config.
-// These values are not secrets; access is controlled by the Firestore rules in firestore.rules.
-// Leave as null to run in guest-only mode (coins and history saved on this device).
-export default null;
+// Firebase web app config (public by design; access is controlled by the Firestore rules in firestore.rules).
+// Set to null to run in guest-only mode.
+export default {
+  apiKey: 'AIzaSyDuJJ7Ryz7lq7oGpgUFbwWGZB5x_JxfjBw',
+  authDomain: 'exhall.firebaseapp.com',
+  projectId: 'exhall',
+  storageBucket: 'exhall.firebasestorage.app',
+  messagingSenderId: '960206934283',
+  appId: '1:960206934283:web:d0d011daf8ee37aea0520e',
+};
