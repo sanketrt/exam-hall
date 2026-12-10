@@ -1,0 +1,76 @@
+import { CELL, BOARD } from './sim.js';
+const { PI, cos, sin, max, min } = Math;
+let dark = null;
+
+export function camera(L, cw, ch) {
+  const pad = 8, sc = min((cw - 2 * pad) / L.W, (ch - 2 * pad) / L.H);
+  return { sc, ox: (cw - L.W * sc) / 2, oy: (ch - L.H * sc) / 2 };
+}
+export const toWorld = (cam, px, py) => [(px - cam.ox) / cam.sc, (py - cam.oy) / cam.sc];
+
+function cone(ctx, T, S, rad) {
+  const h = S.angle / 2 * PI / 180;
+  ctx.beginPath(); ctx.moveTo(T.x, T.y); ctx.arc(T.x, T.y, rad, T.aim - h, T.aim + h); ctx.closePath();
+}
+
+function person(ctx, s, time, me) {
+  const bob = s.walking ? sin(time * 14 + s.num) * 0.03 : 0;
+  ctx.save(); ctx.translate(s.x, s.y + bob);
+  if (me) { ctx.beginPath(); ctx.arc(0, 0, 0.42, 0, 2 * PI); ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.06; ctx.stroke(); }
+  if (s.flagged) { ctx.beginPath(); ctx.arc(0, 0, 0.46, 0, 2 * PI); ctx.strokeStyle = '#ff5468'; ctx.lineWidth = 0.08; ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, 2 * PI); ctx.fillStyle = s.topper ? '#e9c443' : s.teacher ? '#2f9e5b' : '#4f72c9'; ctx.fill();
+  ctx.lineWidth = 0.03; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+  const f = s.face, hx = cos(f) * 0.06, hy = sin(f) * 0.06;
+  ctx.beginPath(); ctx.arc(hx, hy, 0.18, 0, 2 * PI); ctx.fillStyle = '#3a2a20'; ctx.fill();
+  const fx = hx + cos(f) * 0.07, fy = hy + sin(f) * 0.07;
+  ctx.beginPath(); ctx.arc(fx, fy, 0.12, 0, 2 * PI); ctx.fillStyle = '#e8b98f'; ctx.fill();
+  for (const e of [-0.6, 0.6]) { ctx.beginPath(); ctx.arc(fx + cos(f + e) * 0.07, fy + sin(f + e) * 0.07, 0.022, 0, 2 * PI); ctx.fillStyle = '#222'; ctx.fill(); }
+  if (s.writing || s.copying) {
+    const w = sin(time * 18 + s.num) * 0.05;
+    ctx.save(); ctx.translate(0.2 + w, -0.28); ctx.rotate(0.6);
+    ctx.fillStyle = '#f5d04c'; ctx.fillRect(-0.025, -0.16, 0.05, 0.22);
+    ctx.fillStyle = '#333'; ctx.beginPath(); ctx.moveTo(-0.025, 0.06); ctx.lineTo(0.025, 0.06); ctx.lineTo(0, 0.11); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+export function draw(canvas, v, time) {
+  const dpr = window.devicePixelRatio || 1, cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
+  const ctx = canvas.getContext('2d'), { L, S } = v, cam = camera(L, cw, ch), teach = v.role === 'teacher';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0b0d11'; ctx.fillRect(0, 0, cw, ch);
+  ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
+  ctx.fillStyle = '#6b5236'; ctx.fillRect(0, 0, L.W, L.H);
+  ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 0.03;
+  for (let y = 0.5; y < L.H; y += 0.5) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(L.W, y); ctx.stroke(); }
+  ctx.fillStyle = '#1f3d2b'; ctx.fillRect(1, 0, L.W - 2, BOARD);
+  const td = L.tdesk; ctx.fillStyle = '#4a321c'; ctx.fillRect(td.x, td.y, td.w, td.h);
+  for (const d of L.desks) { ctx.fillStyle = '#b08a5a'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.fillStyle = '#efe9dc'; ctx.fillRect(d.x + 0.4, d.y + 0.12, 0.4, 0.3); }
+  const T = v.teacher, rad = S.range * CELL;
+  if (!teach) { cone(ctx, T, S, rad); ctx.fillStyle = 'rgba(70,230,120,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(70,230,120,.7)'; ctx.lineWidth = 0.05; ctx.stroke(); }
+  for (const s of v.students) person(ctx, s, time, s.me);
+  person(ctx, { x: T.x, y: T.y, face: T.aim, teacher: true, num: 0 }, time, teach);
+  if (teach) {
+    if (!dark) dark = document.createElement('canvas');
+    if (dark.width !== canvas.width || dark.height !== canvas.height) { dark.width = canvas.width; dark.height = canvas.height; }
+    const dc = dark.getContext('2d');
+    dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, dark.width, dark.height);
+    dc.fillStyle = 'rgba(0,0,0,.93)'; dc.fillRect(0, 0, dark.width, dark.height);
+    dc.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr); dc.globalCompositeOperation = 'destination-out';
+    cone(dc, T, S, rad); dc.fill(); dc.beginPath(); dc.arc(T.x, T.y, 0.7, 0, 2 * PI); dc.fill();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0);
+    ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
+    cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.35)'; ctx.lineWidth = 0.04; ctx.stroke();
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const fs = max(10, min(14, cam.sc * 0.32)); ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  const label = (txt, x, y, col) => { const px = cam.ox + x * cam.sc, py = cam.oy + (y - 0.42) * cam.sc; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(txt, px, py); ctx.fillStyle = col; ctx.fillText(txt, px, py); };
+  for (const s of v.students) {
+    if (teach) label('#' + s.num, s.x, s.y, s.flagged ? '#ff7a88' : '#e6e6e6');
+    else if (s.me) label('you', s.x, s.y, '#fff');
+    else if (s.name) label(`${s.name} ${s.known}/${S.questions}`, s.x, s.y, '#bcd0ff');
+  }
+  if (!teach) label(v.teacherName + ' (teacher)', T.x, T.y, '#8ef0b0');
+  return cam;
+}
