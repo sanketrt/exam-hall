@@ -65,7 +65,7 @@ export function draw(canvas, v, time) {
     ctx.restore();
   }
   const ring = v.danger === 2 ? `rgba(255,77,94,${0.7 + 0.3 * sin(time * 12)})` : v.danger === 1 ? '#ffb347' : true;
-  for (const s of v.students) person(ctx, s, time, s.me && ring);
+  for (const s of v.students) person(ctx, s, time, s.me && !v.out && ring);
   if (v.copyFrac > 0) {
     const me = v.students.find(s => s.me);
     if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, 0.55, -PI / 2, -PI / 2 + 2 * PI * min(1, v.copyFrac)); ctx.strokeStyle = '#f0c94a'; ctx.lineWidth = 0.1; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt'; }
@@ -88,8 +88,8 @@ export function draw(canvas, v, time) {
   const label = (txt, x, y, col) => { const px = cam.ox + x * cam.sc, py = cam.oy + (y - 0.42) * cam.sc; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(txt, px, py); ctx.fillStyle = col; ctx.fillText(txt, px, py); };
   for (const s of v.students) {
     if (teach) label('#' + s.num, s.x, s.y, s.flagged ? '#ff7a88' : '#e6e6e6');
-    else if (s.me) label('you', s.x, s.y, '#fff');
-    else if (s.name) label(`${s.name} ${s.known}/${S.questions}`, s.x, s.y, '#bcd0ff');
+    else if (s.me) label(v.out ? 'your stand-in' : 'you', s.x, s.y, v.out ? '#9fe8bd' : '#fff');
+    else if (s.name) label(s.out ? `${s.name} ✓ left` : `${s.name} ${s.known}/${S.questions}`, s.x, s.y, s.out ? '#9fe8bd' : '#bcd0ff');
   }
   if (!teach) label(v.teacherName + ' (teacher)', T.x, T.y, '#8ef0b0');
   const me = v.prompt && v.students.find(s => s.me);

@@ -196,12 +196,19 @@ export class Game {
       if (T.bot) return;
       if (m.type === 'in') { this.moveTo(T, m.x, m.y, TSPEED); if (Number.isFinite(m.aim)) T.aim = m.aim; }
       else if (m.type === 'flag') this.flag(m.num, true);
-      else if (m.type === 'handin') this.finish();
+      else if (m.type === 'handin') this.finish('handin');
       return;
     }
     const s = this.byPid.get(pid);
-    if (!s || s.bot || m.type !== 'in') return;
+    if (!s || s.bot || s.out) return;
+    if (m.type === 'leavehall') { this.leaveHall(s); return; }
+    if (m.type !== 'in') return;
     this.moveTo(s, m.x, m.y, SPEED); s.inp.copy = !!m.copy;
+  }
+  leaveHall(s) {
+    if (s.out || s.known.size < this.S.questions || hypot(s.x - s.seat.x, s.y - s.seat.y) > 0.5) return false;
+    Object.assign(s, { out: true, x: s.seat.x, y: s.seat.y, copy: null, prog: null, face: -PI / 2 }); s.inp.copy = false;
+    return true;
   }
   flag(num, checkSight) {
     const s = this.byNum.get(num);
@@ -238,7 +245,7 @@ export class Game {
     let key, goalFn, tail = null;
     const tgt = done || late ? null : this.pickTarget(s);
     if (!tgt) {
-      if (dSeat < 0.02) return;
+      if (dSeat < 0.02) { if (done && (ai.handT = (ai.handT ?? 2 + this.rnd() * 8) - dt) <= 0) this.leaveHall(s); return; }
       key = 'seat'; goalFn = (x, y) => hypot(x - s.seat.x, y - s.seat.y) < 0.25; tail = [s.seat.x, s.seat.y];
     } else { key = 's' + tgt.i; goalFn = (x, y) => hypot(x - tgt.x, y - tgt.y) < COPY_DIST - 0.5; }
     ai.repath -= dt;
@@ -280,7 +287,7 @@ export class Game {
     if (this.over) return;
     this.now += dt; this.timeLeft -= dt;
     if (this.teacher.bot) this.botTeacher(dt);
-    for (const s of this.students) if (s.bot) this.botCheater(s, dt);
+    for (const s of this.students) if (s.bot && !s.out) this.botCheater(s, dt);
     const S = this.S;
     for (const s of this.students) {
       s.walking = this.now - s.lastMove < 0.2;
@@ -302,18 +309,19 @@ export class Game {
       if (atSeat && !s.walking && !s.copy) { if (s.writing > 0) s.writing -= dt; else if (this.rnd() < dt * 0.07) s.writing = 2 + this.rnd() * 4; }
       else s.writing = 0;
     }
-    if (this.timeLeft <= 0) this.finish();
+    if (this.timeLeft <= 0) this.finish('time');
+    else if (this.students.every(s => !s.pid || s.out)) this.finish('allout');
   }
-  finish() {
+  finish(why = 'time') {
     if (this.over) return;
     this.over = true; this.timeLeft = max(0, this.timeLeft);
     const Q = this.S.questions;
     const cheaters = this.students.filter(s => s.pid).map(s => {
       const seated = hypot(s.x - s.seat.x, s.y - s.seat.y) < 0.5, known = s.known.size;
-      return { pid: s.pid, name: s.name, bot: s.bot, num: s.num, known, seated, flagged: s.flagged, pass: known >= Q && seated && !s.flagged };
+      return { pid: s.pid, name: s.name, bot: s.bot, num: s.num, known, seated, out: !!s.out, flagged: s.flagged, pass: known >= Q && seated && !s.flagged };
     });
     const correct = cheaters.filter(c => c.flagged).length;
-    this.result = { type: 'end', Q, teacher: this.teacher.name, teacherPid: this.teacher.pid, cap: this.cap, need: this.need, correct, wrong: this.flags.length - correct, teacherWin: correct >= this.need, cheaters };
+    this.result = { type: 'end', why, Q, teacher: this.teacher.name, teacherPid: this.teacher.pid, cap: this.cap, need: this.need, correct, wrong: this.flags.length - correct, teacherWin: correct >= this.need, cheaters };
   }
   snap(pid) {
     const T = this.teacher, isT = pid === T.pid, me = this.byPid.get(pid), st = [];
@@ -321,14 +329,14 @@ export class Game {
       if (isT && !sees(T, s.x, s.y, this.S, 4, 0.8)) continue;
       const bits = (s.walking ? 1 : 0) | (s.copy ? 2 : 0) | (s.writing > 0 ? 4 : 0) | (s.topper && !isT ? 8 : 0) | (isT && s.flagged ? 16 : 0);
       const e = [s.num, r2(s.x), r2(s.y), r2(s.face), bits];
-      if (!isT && s.pid) e.push(s.name, s.known.size);
+      if (!isT && s.pid) e.push(s.name, s.known.size, s.out ? 1 : 0);
       st.push(e);
     }
     const o = { type: 'snap', t: r2(this.timeLeft), T: { x: r2(T.x), y: r2(T.y), aim: r2(T.aim) }, st };
     if (isT) o.flags = this.flags;
     else if (me) {
       const src = me.copy && this.students[me.copy.src];
-      o.me = { known: me.known.size, kb: [...me.known].reduce((a, q) => a | (1 << q), 0), q: me.prog ? me.prog.q : -1, copyT: me.prog ? r2(me.prog.t) : 0, src: src ? src.num : null, near: (src || this.findSource(me))?.num ?? null, who: (o => o ? o.name + (o.topper ? ' (topper)' : '') : null)(src || this.findSource(me)) };
+      o.me = { out: !!me.out, known: me.known.size, kb: [...me.known].reduce((a, q) => a | (1 << q), 0), q: me.prog ? me.prog.q : -1, copyT: me.prog ? r2(me.prog.t) : 0, src: src ? src.num : null, near: (src || this.findSource(me))?.num ?? null, who: (o => o ? o.name + (o.topper ? ' (topper)' : '') : null)(src || this.findSource(me)) };
     }
     return o;
   }

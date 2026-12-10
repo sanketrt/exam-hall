@@ -43,7 +43,7 @@ function hostMsg(pid, m) {
     p.noTeach = !p.noTeach;
     if (p.noTeach && H.teacher === pid) { H.teacher = null; fixTeacher(); }
     broadcastLobby();
-  } else if (H.game && H.inGame.has(pid) && ['in', 'flag', 'handin'].includes(m.type)) H.game.input(pid, m);
+  } else if (H.game && H.inGame.has(pid) && ['in', 'flag', 'handin', 'leavehall'].includes(m.type)) H.game.input(pid, m);
 }
 async function createRoom() {
   const name = cleanName($('#nameIn').value);
@@ -193,7 +193,7 @@ function startView(m) {
   const L = makeLayout(m.rows, m.cols);
   app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
-  keys.clear(); copyHeld = false; setLock(false); hudKey = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
+  keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
   const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
   $('#introRole').textContent = T ? 'You are the' : 'You are a';
   $('#introRole').style.color = T ? 'var(--grn)' : 'var(--yel)';
@@ -216,6 +216,8 @@ function frame(ts) {
   let dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joy.x;
   let dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0) + joy.y;
   const teach = v.role === 'teacher', me = v.me, ox = me.x, oy = me.y;
+  v.out = !teach && !!v.snap?.me?.out;
+  if (v.out) { dx = dy = 0; me.x = v.seat.x; me.y = v.seat.y; if (copyLock) setLock(false); }
   if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, teach ? TSPEED : SPEED, dt);
   if (!teach && v.seat) {
     const sx = v.seat.x - me.x, sy = v.seat.y - me.y, sd = Math.hypot(sx, sy), im = Math.hypot(dx, dy);
@@ -231,20 +233,20 @@ function frame(ts) {
   const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set();
   if (snap) {
     for (const e of snap.st) {
-      const [num, x, y, face, bits, name, known] = e; seen.add(num);
+      const [num, x, y, face, bits, name, known, out] = e; seen.add(num);
       let d = v.disp.get(num);
       if (!d) { d = { x, y, face }; v.disp.set(num, d); }
       d.x += (x - d.x) * k; d.y += (y - d.y) * k; d.face = lerpA(d.face, face, k);
       const mine = num === v.myNum;
       if (teach && !sees(me, d.x, d.y, v.S, 1, 0.3)) continue;
-      students.push({ num, x: mine ? me.x : d.x, y: mine ? me.y : d.y, face: d.face, walking: mine ? v.walking : !!(bits & 1), copying: !!(bits & 2), writing: !!(bits & 4), topper: !!(bits & 8), flagged: !!(bits & 16), name, known, me: mine });
+      students.push({ num, x: mine ? me.x : d.x, y: mine ? me.y : d.y, face: d.face, walking: mine ? v.walking : !!(bits & 1), copying: !!(bits & 2), writing: !!(bits & 4), topper: !!(bits & 8), flagged: !!(bits & 16), name, known, out: !!out, me: mine });
     }
     for (const n of v.disp.keys()) if (!seen.has(n)) v.disp.delete(n);
     if (!teach) { const t = v.teacher; t.x += (snap.T.x - t.x) * k; t.y += (snap.T.y - t.y) * k; t.aim = lerpA(t.aim, snap.T.aim, k); }
   }
   lastRender = students;
   v.danger = 0; v.prompt = null;
-  if (!teach && snap) {
+  if (!teach && snap && !v.out) {
     const T = v.teacher, d = Math.hypot(T.x - me.x, T.y - me.y);
     v.danger = sees(T, me.x, me.y, v.S) ? 2 : sees(T, me.x, me.y, v.S, 25, CELL) || d < 3 ? 1 : 0;
     const sm = snap.me;
@@ -253,7 +255,7 @@ function frame(ts) {
   }
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, seat: teach ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out }, ts / 1000);
   hud(v);
 }
 requestAnimationFrame(frame);
@@ -280,7 +282,15 @@ function hud(v) {
     hint = s.flags.length >= v.cap ? 'List is full. Click an ID to remove it.' : touch ? 'Drag to aim. Tap a student to note them.' : 'Aim with the mouse. Click a student to note them.';
   } else {
     const me = s.me, Q = v.S.questions, seated = Math.hypot(v.me.x - v.seat.x, v.me.y - v.seat.y) < 0.5;
-    if (me.known > v.prevKnown) toast(me.known >= Q ? 'All answers copied! Back to your seat' : `Copied answer ${me.known}/${Q}`, me.known >= Q ? 'g' : 'y');
+    $('#leaveHallBtn').hidden = !(me.known >= Q && seated && !me.out);
+    $('#outBanner').hidden = !me.out;
+    cb.style.visibility = me.out ? 'hidden' : '';
+    if (me.out) {
+      if (hudKey !== 'OUT') { hudKey = 'OUT'; $('#hudRole').replaceChildren(el('span', { className: 'dot', style: 'background:var(--grn)' }), `Cheater #${v.myNum}`, el('span', { className: 'cnt', textContent: `${Q}/${Q}` })); $('#hudInfo').replaceChildren(el('span', { className: 'seat ok', textContent: '📤 Sheet handed in' })); }
+      const h = $('#hint'); h.textContent = 'A stand-in is sitting at your desk. Wait outside for the verdict.'; h.classList.remove('warn');
+      return;
+    }
+    if (me.known > v.prevKnown) toast(me.known >= Q ? (seated ? 'All answers copied! Hand in & leave, or stay put' : 'All answers copied! Back to your seat') : `Copied answer ${me.known}/${Q}`, me.known >= Q ? 'g' : 'y');
     v.prevKnown = me.known;
     const frac = me.q >= 0 ? Math.round(me.copyT / v.S.copySecs * 50) : -1, key = `C${me.kb}|${me.q}|${frac}|${seated}`;
     if (key !== hudKey) {
@@ -294,7 +304,7 @@ function hud(v) {
       $('#hudInfo').replaceChildren(qs, el('span', { className: 'seat ' + (seated ? 'ok' : 'no'), textContent: seated ? 'In your seat' : 'Out of seat' }));
     }
     if (copyLock && me.known >= Q) setLock(false);
-    hint = me.src != null ? `Copying from ${me.who}… don't move${copyLock ? (touch ? ' (tap Copy to stop)' : ' (E to stop)') : ''}` : me.known >= Q ? (seated ? 'All answers. Stay put until the bell!' : 'All answers! Get back to your seat.')
+    hint = me.src != null ? `Copying from ${me.who}… don't move${copyLock ? (touch ? ' (tap Copy to stop)' : ' (E to stop)') : ''}` : me.known >= Q ? (seated ? `All answers! Stay put, or hand in and leave${touch ? '' : ' (H)'}.` : 'All answers! Get back to your seat to hand in.')
       : me.near != null ? (touch ? `Tap or hold Copy to copy from ${me.who}` : `Hold Space or press E to copy from ${me.who}`) : 'Find someone with an answer you lack. The topper is yellow.';
     if (s.t < 30 && !seated) { hint = 'The bell is coming: get back to your seat!'; warn = true; }
     if (v.danger === 2) { hint = me.src != null || keys.has(' ') || copyHeld || copyLock ? '👁 The teacher is looking at you! Stop copying!' : '👁 The teacher can see you. Freeze!'; warn = true; }
@@ -309,6 +319,7 @@ addEventListener('keydown', e => {
   if (typing(e) || app.screen !== 'game') return;
   const k = e.key.toLowerCase(); keys.add(k);
   if (k === 'e' && !e.repeat && app.view?.role === 'cheater') setLock(!copyLock);
+  if (k === 'h' && !e.repeat && app.view?.role === 'cheater' && !$('#leaveHallBtn').hidden) handInLeave();
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -350,6 +361,8 @@ cb.addEventListener('pointerdown', e => { e.preventDefault(); cb.setPointerCaptu
 cb.addEventListener('pointerup', () => { if (cbDown && performance.now() - cbDown < 250) setLock(true); cbDown = 0; setCopy(false); });
 for (const ev of ['pointercancel', 'lostpointercapture']) cb.addEventListener(ev, () => setCopy(false));
 cb.addEventListener('contextmenu', e => e.preventDefault());
+function handInLeave() { if (confirm('Hand in your sheet and leave the hall? A stand-in will sit at your desk. You cannot come back in.')) { toHost({ type: 'leavehall' }); toast('Sheet handed in. You left the hall', 'g'); } }
+$('#leaveHallBtn').onclick = handInLeave;
 $('#handinBtn').onclick = () => { if (confirm('Hand in your list now? This ends the exam.')) toHost({ type: 'handin' }); };
 
 /* ---------------- leaving ---------------- */
@@ -379,7 +392,7 @@ function showResults(r) {
   $('#resBanner').className = 'banner ' + (win ? 'win' : 'lose');
   $('#resHead').textContent = iAmT ? (r.teacherWin ? '🔦 You caught them!' : '🙈 Too many got away')
     : mine ? (mine.pass ? '🎓 You passed!' : mine.flagged ? '🚨 Caught cheating' : '📉 You failed') : 'Exam over';
-  $('#resSub').textContent = `${r.teacher} named ${r.correct} of ${r.cap} cheaters correctly${r.wrong ? ` (plus ${r.wrong} innocent student${r.wrong === 1 ? '' : 's'})` : ''} and needed ${r.need}. ${r.teacherWin ? 'Teacher wins.' : 'Teacher loses.'}`;
+  $('#resSub').textContent = (r.why === 'allout' ? 'Every cheater handed in early. ' : r.why === 'handin' ? 'The teacher handed in early. ' : '') + `${r.teacher} named ${r.correct} of ${r.cap} cheaters correctly${r.wrong ? ` (plus ${r.wrong} innocent student${r.wrong === 1 ? '' : 's'})` : ''} and needed ${r.need}. ${r.teacherWin ? 'Teacher wins.' : 'Teacher loses.'}`;
   const order = c => c.pass ? 0 : c.flagged ? 2 : 1;
   const cs = [...r.cheaters].sort((x, y) => order(x) - order(y));
   const nPass = cs.filter(c => c.pass).length, nCaught = cs.filter(c => c.flagged).length, nFail = cs.length - nPass - nCaught;
@@ -390,7 +403,7 @@ function showResults(r) {
   const list = $('#resList'); list.replaceChildren();
   cs.forEach((c, i) => {
     const st = c.pass ? 'pass' : c.flagged ? 'caught' : 'fail';
-    const why = c.pass ? 'Copied everything and got away with it' : c.flagged ? 'Caught by the teacher'
+    const why = c.pass ? (c.out ? 'Handed in early and got away with it' : 'Copied everything and got away with it') : c.flagged ? (c.out ? 'Handed in early, but the teacher had their ID' : 'Caught by the teacher')
       : [c.known < r.Q && `missing ${r.Q - c.known} answer${r.Q - c.known === 1 ? '' : 's'}`, !c.seated && 'not in their seat at the bell'].filter(Boolean).join(', ').replace(/^./, m => m.toUpperCase());
     const dots = el('span', { className: 'dots' }); for (let q = 0; q < r.Q; q++) dots.append(el('i', { className: q < c.known ? 'on' : '' }));
     list.append(el('div', { className: `res ${st}${c.pid === app.pid ? ' me' : ''}`, style: `animation-delay:${i * 90}ms` },
