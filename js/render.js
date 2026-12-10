@@ -1,5 +1,5 @@
 import { CELL, BOARD } from './sim.js';
-import { bodyColor, drawHead, drawBody, drawDesk, SMOG_SECS as SMOG_T } from './looks.js';
+import { bodyColor, drawHead, drawBody, drawDesk, SMOG_SECS as SMOG_T, SMOG_LINGER } from './looks.js';
 const { PI, cos, sin, max, min } = Math;
 let dark = null;
 
@@ -87,6 +87,19 @@ export function draw(canvas, v, time) {
     ctx.restore();
   };
   if (!teach) for (const [x, y] of v.traps || []) trapAt(x, y, false, 0.55);
+  const meS = v.students.find(s => s.me);
+  if (meS && v.trail?.length) {
+    const fade = v.boost > 0 ? min(1, v.boost / 1.5) : 0.5;
+    v.trail.forEach(([x, y], i) => { if (i === 0) return; ctx.globalAlpha = fade * 0.32 * (1 - i / v.trail.length); ctx.beginPath(); ctx.arc(x, y, 0.3 * (1 - i * 0.04), 0, 2 * PI); ctx.fillStyle = '#ffd84a'; ctx.fill(); });
+    ctx.globalAlpha = 1;
+  }
+  if (meS && v.boost > 0) {
+    const fade = min(1, v.boost / 1.5), pr = 0.62 + sin(time * 14) * 0.05;
+    const g = ctx.createRadialGradient(meS.x, meS.y, 0.2, meS.x, meS.y, pr);
+    g.addColorStop(0, `rgba(255,220,80,${0.55 * fade})`); g.addColorStop(1, 'rgba(255,220,80,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(meS.x, meS.y, pr, 0, 2 * PI); ctx.fill();
+    for (let k = 0; k < 6; k++) { const an = time * 5 + k * PI / 3, rr = 0.48 + sin(time * 9 + k) * 0.06; ctx.beginPath(); ctx.arc(meS.x + cos(an) * rr, meS.y + sin(an) * rr, 0.035, 0, 2 * PI); ctx.fillStyle = `rgba(255,236,140,${0.9 * fade})`; ctx.fill(); }
+  }
   for (const s of v.students) person(ctx, s, time, s.me && !v.out && ring);
   if (v.copyFrom) {
     const me = v.students.find(s => s.me);
@@ -114,13 +127,19 @@ export function draw(canvas, v, time) {
     ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.12)'; ctx.lineWidth = 0.04; ctx.stroke(); ctx.restore();
   }
-  if (v.smog > 0) {
-    const a = min(1, v.smog / 0.6, (SMOG_T - v.smog + 0.2) / 0.6) * (teach ? 0.75 : 0.55);
-    for (let i = 0; i < 14; i++) {
-      const ang = i * 2.4 + time * 0.4 * (i % 2 ? 1 : -1), r = 0.4 + (i % 5) * 0.45 + sin(time * 1.3 + i) * 0.2;
-      ctx.beginPath(); ctx.arc(T.x + cos(ang) * r, T.y + sin(ang) * r * 0.8, 0.9 + (i % 3) * 0.35, 0, 2 * PI); ctx.fillStyle = `rgba(185,188,196,${a * 0.35})`; ctx.fill();
+  if (v.smogT != null) {
+    // timeline: burst in (0.35s), hold, then from 1.2s before the end drift outward and thin out through the linger
+    const t = v.smogT, fadeFrom = SMOG_T - 1.2, fadeLen = 1.2 + SMOG_LINGER;
+    const a = min(1, t / 0.35) * (t > fadeFrom ? max(0, 1 - (t - fadeFrom) / fadeLen) ** 1.3 : 1) * (teach ? 0.8 : 0.6);
+    const grow = 0.35 + 0.65 * min(1, t / 0.5) ** 0.5 + max(0, t - fadeFrom) * 0.45, drift = max(0, t - fadeFrom) * 0.9;
+    for (let i = 0; i < 16; i++) {
+      const ang = i * 2.4 + time * 0.4 * (i % 2 ? 1 : -1), r = (0.4 + (i % 5) * 0.45 + sin(time * 1.3 + i) * 0.2) * grow + drift * (0.6 + (i % 3) * 0.3);
+      const pr = (0.9 + (i % 3) * 0.35) * grow;
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, pr);
+      g.addColorStop(0, `rgba(196,199,206,${a * 0.42})`); g.addColorStop(0.65, `rgba(185,188,196,${a * 0.3})`); g.addColorStop(1, 'rgba(185,188,196,0)');
+      ctx.save(); ctx.translate(T.x + cos(ang) * r, T.y + sin(ang) * r * 0.8); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, pr, 0, 2 * PI); ctx.fill(); ctx.restore();
     }
-    if (teach) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(150,152,160,${a * 0.35})`; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
+    if (teach) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(150,152,160,${a * 0.4})`; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
   }
   if (teach) for (const [x, y] of v.traps || []) trapAt(x, y, false, 0.8);
   for (const [x, y, rem] of v.alarms || []) {

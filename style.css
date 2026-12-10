@@ -523,3 +523,18 @@ body.touch[data-screen=game] #toasts{bottom:170px}
 .tbl.tools td:first-child{white-space:nowrap}
 @media(max-width:560px){.homeGrid .split{grid-template-columns:minmax(0,1fr)}}
 #acctBtn{white-space:nowrap}@media(max-width:560px){#demo{aspect-ratio:1.7/1}.homeR{max-width:100%}.hero h1{font-size:34px}.kick{font-size:12px}}
+#boostFx{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px 20px rgba(255,214,70,.28);transition:opacity .35s}
+.fxBar{position:absolute;right:14px;bottom:86px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:4;pointer-events:none}
+.fxChip{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;min-width:150px;padding:6px 10px 8px;border-radius:12px;background:rgba(12,14,19,.85);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);font-size:13px;animation:fxIn .35s var(--spring) both;transition:opacity .45s,transform .45s}
+.fxChip .icw{width:20px;height:20px}
+.fxChip b{font:700 13px var(--fd);font-variant-numeric:tabular-nums}
+.fxChip i{grid-column:1/-1;height:4px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.fxChip u{display:block;height:100%;border-radius:3px;text-decoration:none}
+.fxChip.drink{border-color:rgba(255,214,70,.5)}.fxChip.drink u{background:linear-gradient(90deg,#ffb347,#ffe36e)}
+.fxChip.smog{border-color:rgba(190,194,204,.5)}.fxChip.smog u{background:#c4c8d0}
+.fxChip.trap{border-color:rgba(255,107,122,.6)}.fxChip.trap u{background:var(--red)}
+.fxChip.ending{animation:fxBlink .5s ease-in-out infinite alternate}
+.fxChip.out{opacity:0;transform:translateX(20px) scale(.9)}
+@keyframes fxIn{from{opacity:0;transform:translateX(24px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes fxBlink{to{opacity:.55}}
+.touch .fxBar{bottom:auto;top:160px;right:84px}

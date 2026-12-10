@@ -11,6 +11,9 @@ export const TOOLS = {
 export const SKATE_MUL = 1.3, BINO_RANGE = 2, DRINK_MUL = 1.7, DRINK_SECS = 6, SMOG_SECS = 5, SMOG_RANGE = 1;
 export const TRAP_N = 3, TRAP_SECS = 2.5, TRAP_R = 0.45, TRAP_SEE = 1.6;
 export const trapSpotOk = (L, x, y) => L.seats.every(s => Math.hypot(s.x - x, s.y - y) > 0.75) && y > 2.6;
+// The torch grows back over the smog's last SMOG_RECOVER seconds instead of snapping back.
+export const SMOG_RECOVER = 1.2, SMOG_LINGER = 1.6;
+export const smogRange = (base, rem) => rem > 0 ? base - (base - Math.min(base, SMOG_RANGE)) * Math.min(1, rem / SMOG_RECOVER) : base;
 export const roleOk = (t, role) => TOOLS[t].role === 'any' || TOOLS[t].role === role;
 
 export const SLOTS = {

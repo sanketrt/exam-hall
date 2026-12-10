@@ -2,7 +2,7 @@ import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPE
 import * as net from './net.js';
 import { draw, toWorld } from './render.js';
 import { icon } from './icons.js';
-import { TOOLS, BINO_RANGE, DRINK_MUL, SMOG_RANGE, TRAP_N, trapSpotOk, cleanLook, randomLook } from './looks.js';
+import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, TRAP_N, trapSpotOk, cleanLook, randomLook } from './looks.js';
 import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have } from './profile.js';
 import { openShop, shopBack, openHistory, preview } from './shop.js';
 import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
@@ -213,7 +213,7 @@ function startView(m) {
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
   setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); if (m.items?.drink) toast(`⚡ Energy drink ready: press ${touch ? 'its button' : 'F'}`, 'y'); if (m.items?.smog) toast(`💨 Smog grenade ready: press ${touch ? 'its button' : 'G'}`, 'y'); if (m.items?.trap) toast(`🪤 ${TRAP_N} traps ready: press ${touch ? 'its button' : 'T'} in an aisle to drop one`, 'y'); }, 600);
   v_items();
-  keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; app.view.floats = []; show('game');
+  keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; app.view.floats = []; $('#fxBar').replaceChildren(); $('#boostFx').style.opacity = 0; show('game');
   consume(m.used);
   const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
   $('#introRole').textContent = T ? 'You are the' : 'You are a';
@@ -268,7 +268,8 @@ function frame(ts) {
   if (v.walking && copyLock) setLock(false);
   if (teach && mouse && cam) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
   if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has(' ') }); }
-  const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set(), vs = snap?.smog > 0 ? { ...v.S, range: Math.min(v.S.range, SMOG_RANGE) } : v.S;
+  const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set(), vs = snap?.smog > 0 ? { ...v.S, range: smogRange(v.S.range, snap.smog) } : v.S;
+  effects(v, snap, dt, ts);
   if (snap) {
     for (const e of snap.st) {
       const [num, x, y, face, bits, name, known, out] = e; seen.add(num);
@@ -294,13 +295,39 @@ function frame(ts) {
   if (v.danger === 2 && v.prevDanger !== 2) sfx('seen'); v.prevDanger = v.danger;
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: vs, smog: snap?.smog || 0, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
   for (const f of v.floats) f.t += dt; v.floats = v.floats.filter(f => f.t < 1.4);
   hud(v);
 }
 requestAnimationFrame(frame);
 
 // Game audio driven each frame: footsteps, the teacher's heels, pencil scratching, heartbeat.
+// Timed item effects: smog timeline (with a lingering fade), sprint trail, and draining timer chips.
+function effects(v, snap, dt, ts) {
+  if (snap?.smog > 0) v.smogT = SMOG_SECS - snap.smog;
+  else if (v.smogT != null) { v.smogT += dt; if (v.smogT > SMOG_SECS + SMOG_LINGER) v.smogT = null; }
+  const boost = snap?.boost || 0;
+  v.trail ||= [];
+  if (boost > 0 || v.trail.length) {
+    v.trailT = (v.trailT || 0) - dt;
+    if (boost > 0 && v.trailT <= 0) { v.trailT = 0.035; v.trail.unshift([v.me.x, v.me.y, v.me.aim ?? 0]); }
+    else if (boost <= 0 && v.trailT <= 0) { v.trailT = 0.035; v.trail.pop(); }
+    if (v.trail.length > 9) v.trail.length = 9;
+  }
+  const bf = $('#boostFx'); bf.style.opacity = boost > 0 ? Math.min(1, boost / 1.5) * (0.75 + 0.25 * Math.sin(ts / 90)) : 0;
+  const chips = [];
+  if (boost > 0) chips.push(['drink', 'Sprint', boost / DRINK_SECS, boost]);
+  if (snap?.smog > 0) chips.push(['smog', v.role === 'teacher' ? 'Smogged' : 'Smog', snap.smog / SMOG_SECS, snap.smog]);
+  if (snap?.trapped > 0) chips.push(['trap', 'Stuck', snap.trapped / 2.5, snap.trapped]);
+  const bar = $('#fxBar'), have = new Set(chips.map(c => c[0]));
+  for (const c of [...bar.children]) if (!have.has(c.dataset.k) && !c.classList.contains('out')) { c.classList.add('out'); setTimeout(() => c.remove(), 450); }
+  for (const [k, name, frac, rem] of chips) {
+    let c = bar.querySelector(`[data-k="${k}"]:not(.out)`);
+    if (!c) { c = el('div', { className: 'fxChip ' + k }, icon(k), el('span', { className: 'fxName', textContent: name }), el('b'), el('i', {}, el('u'))); c.dataset.k = k; bar.append(c); }
+    c.querySelector('b').textContent = rem.toFixed(1) + 's'; c.querySelector('u').style.width = Math.max(0, Math.min(1, frac)) * 100 + '%';
+    c.classList.toggle('ending', rem < 1.5);
+  }
+}
 function audio(v, dt, teach) {
   const a = v.aud ||= { step: 0, tstep: 0, scr: 0, beat: 0, tx: null, ty: null };
   const boost = v.snap?.boost > 0, skates = !!v.used?.skates;

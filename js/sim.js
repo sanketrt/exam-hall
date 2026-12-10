@@ -1,4 +1,4 @@
-import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, TRAP_SEE, trapSpotOk } from './looks.js';
+import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, TRAP_SEE, trapSpotOk, smogRange } from './looks.js';
 export const CELL = 2, FRONT = 3, R = 0.28, SPEED = 3, TSPEED = 3.2, COPY_DIST = 2.2, BOARD = 0.35;
 export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 5, examMin: 5, angle: 70, range: 4, needPct: 60, tools: true };
 export const LIMITS = { rows: [2, 12], cols: [2, 12], questions: [1, 20], copySecs: [1, 120], examMin: [1, 30], angle: [10, 180], range: [1, 20], needPct: [1, 100] };
@@ -304,7 +304,7 @@ export class Game {
   tick(dt) {
     if (this.over) return;
     this.now += dt; this.timeLeft -= dt;
-    this.S.range = this.now < this.smogUntil ? Math.min(this.baseRange, SMOG_RANGE) : this.baseRange;
+    this.S.range = smogRange(this.baseRange, this.smogUntil - this.now);
     if (this.teacher.bot) this.botTeacher(dt);
     for (const s of this.students) if (s.bot && !s.out) this.botCheater(s, dt);
     const S = this.S;
