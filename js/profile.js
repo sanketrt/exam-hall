@@ -51,6 +51,7 @@ export async function initAuth() {
           else { P.data = loadLocal(); localStorage.removeItem(LKEY); save(); } // first sign-in: carry guest progress into the account
         } catch (e) { console.warn('profile load failed', e); P.user = user; }
       } else { P.user = null; P.data = loadLocal(); }
+      if (isDev() && !Object.values(P.data.use).some(Boolean)) { for (const t of Object.keys(TOOLS)) P.data.use[t] = true; save(); }
       P.ready = true; emit();
     });
   } catch (e) { console.warn('Firebase failed to load', e); P.ready = true; emit(); }
@@ -59,7 +60,7 @@ export async function signIn() { const f = await initFb(); await f.signInWithPop
 export async function signOutUser() { if (fb) await fb.signOut(fb.auth); }
 
 // Testers with unlimited tools (Firebase UIDs: opaque, safe to publish).
-const DEV_UIDS = [];
+const DEV_UIDS = ['sT8m4qgKFGNqZAR94KI99NaoJ0V2'];
 export const isDev = () => !!P.user && DEV_UIDS.includes(P.user.uid);
 export const have = t => isDev() ? Infinity : P.data.inv[t] || 0;
 export const owns = key => P.data.owned.includes(key);
