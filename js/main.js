@@ -360,6 +360,11 @@ $('#leaveBtn').onclick = () => {
 };
 
 /* ---------------- results ---------------- */
+function cuffs() {
+  const d = el('span', { className: 'cuffs' });
+  d.innerHTML = '<svg viewBox="0 0 64 48" aria-label="handcuffs"><g transform="rotate(-10 32 24)" fill="none" stroke="currentColor"><circle cx="15" cy="30" r="11" stroke-width="5"/><circle cx="49" cy="30" r="11" stroke-width="5"/><ellipse cx="26" cy="12" rx="3.2" ry="2.2" stroke-width="2"/><ellipse cx="32" cy="10.5" rx="3.2" ry="2.2" stroke-width="2"/><ellipse cx="38" cy="12" rx="3.2" ry="2.2" stroke-width="2"/></g><g transform="rotate(-10 32 24)" fill="currentColor"><rect x="9" y="11" width="12" height="9" rx="2.5"/><rect x="43" y="11" width="12" height="9" rx="2.5"/></g><g transform="rotate(-10 32 24)" fill="#121418"><circle cx="15" cy="15.5" r="1.6"/><circle cx="49" cy="15.5" r="1.6"/></g></svg>';
+  return d;
+}
 function showResults(r) {
   document.body.classList.remove('teacher', 'cheater');
   const mine = r.cheaters.find(c => c.pid === app.pid), iAmT = r.teacherPid === app.pid;
@@ -368,13 +373,27 @@ function showResults(r) {
   $('#resHead').textContent = iAmT ? (r.teacherWin ? '🔦 You caught them!' : '🙈 Too many got away')
     : mine ? (mine.pass ? '🎓 You passed!' : mine.flagged ? '🚨 Caught cheating' : '📉 You failed') : 'Exam over';
   $('#resSub').textContent = `${r.teacher} named ${r.correct} of ${r.cap} cheaters correctly${r.wrong ? ` (plus ${r.wrong} innocent student${r.wrong === 1 ? '' : 's'})` : ''} and needed ${r.need}. ${r.teacherWin ? 'Teacher wins.' : 'Teacher loses.'}`;
-  const t = $('#resTable'); t.replaceChildren();
-  t.append(el('tr', {}, ...['Cheater', 'ID', 'Answers', 'Seat', 'Listed', ''].map(h => el('th', { textContent: h }))));
-  for (const c of r.cheaters) t.append(el('tr', { className: c.pid === app.pid ? 'me' : '' },
-    el('td', { textContent: c.name + (c.pid === app.pid ? ' (you)' : '') }), el('td', { textContent: '#' + c.num }),
-    el('td', { className: c.known >= r.Q ? 'yes' : 'no', textContent: `${c.known}/${r.Q}` }),
-    el('td', { className: c.seated ? 'yes' : 'no', textContent: c.seated ? '✓' : '✗' }), el('td', { className: c.flagged ? 'no' : 'yes', textContent: c.flagged ? 'listed' : '–' }),
-    el('td', {}, el('span', { className: 'badge ' + (c.pass ? 'pass' : 'fail'), textContent: c.pass ? 'PASS' : 'FAIL' }))));
+  const order = c => c.pass ? 0 : c.flagged ? 2 : 1;
+  const cs = [...r.cheaters].sort((x, y) => order(x) - order(y));
+  const nPass = cs.filter(c => c.pass).length, nCaught = cs.filter(c => c.flagged).length, nFail = cs.length - nPass - nCaught;
+  const sum = $('#resSummary'); sum.replaceChildren();
+  if (nPass) sum.append(el('span', { className: 'sm pass' }, '😎 ', el('b', { textContent: nPass }), ' got away with it'));
+  if (nCaught) sum.append(el('span', { className: 'sm caught' }, cuffs(), el('b', { textContent: nCaught }), ' caught'));
+  if (nFail) sum.append(el('span', { className: 'sm fail' }, '😓 ', el('b', { textContent: nFail }), ' failed'));
+  const list = $('#resList'); list.replaceChildren();
+  cs.forEach((c, i) => {
+    const st = c.pass ? 'pass' : c.flagged ? 'caught' : 'fail';
+    const why = c.pass ? 'Copied everything and got away with it' : c.flagged ? 'Caught by the teacher'
+      : [c.known < r.Q && `missing ${r.Q - c.known} answer${r.Q - c.known === 1 ? '' : 's'}`, !c.seated && 'not in their seat at the bell'].filter(Boolean).join(', ').replace(/^./, m => m.toUpperCase());
+    const dots = el('span', { className: 'dots' }); for (let q = 0; q < r.Q; q++) dots.append(el('i', { className: q < c.known ? 'on' : '' }));
+    list.append(el('div', { className: `res ${st}${c.pid === app.pid ? ' me' : ''}`, style: `animation-delay:${i * 90}ms` },
+      el('div', { className: 'ricon' }, c.pass ? '😎' : c.flagged ? cuffs() : '😓'),
+      el('div', { className: 'rmain' },
+        el('div', { className: 'rname' }, el('span', { textContent: c.name }), c.pid === app.pid ? el('span', { className: 'tag', textContent: 'you' }) : '', el('span', { className: 'rid', textContent: '#' + c.num })),
+        el('div', { className: 'rwhy', textContent: why }),
+        el('div', { className: 'rstats' }, dots, el('span', { textContent: `${c.known}/${r.Q}` }), el('span', { className: c.seated ? 'yes' : 'no', textContent: c.seated ? '🪑 seated' : '🪑 out of seat' }))),
+      el('span', { className: 'badge ' + st, textContent: c.pass ? 'PASSED' : c.flagged ? 'CAUGHT' : 'FAILED' })));
+  });
   $('#backBtn').style.display = app.isHost ? '' : 'none';
   $('#resWait').style.display = app.isHost ? 'none' : '';
   show('results');
