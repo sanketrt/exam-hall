@@ -49,15 +49,26 @@ export function draw(canvas, v, time) {
   const ctx = canvas.getContext('2d'), { L, S } = v, cam = camera(L, cw, ch), teach = v.role === 'teacher';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0b0d11'; ctx.fillRect(0, 0, cw, ch);
   ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
-  ctx.fillStyle = '#6b5236'; ctx.fillRect(0, 0, L.W, L.H);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 30; ctx.fillStyle = '#6b5236'; ctx.fillRect(0, 0, L.W, L.H); ctx.restore();
+  ctx.strokeStyle = '#2e2216'; ctx.lineWidth = 0.18; ctx.strokeRect(-0.09, -0.09, L.W + 0.18, L.H + 0.18);
   ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 0.03;
   for (let y = 0.5; y < L.H; y += 0.5) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(L.W, y); ctx.stroke(); }
   ctx.fillStyle = '#1f3d2b'; ctx.fillRect(1, 0, L.W - 2, BOARD);
   const td = L.tdesk; ctx.fillStyle = '#4a321c'; ctx.fillRect(td.x, td.y, td.w, td.h);
   for (const d of L.desks) { ctx.fillStyle = '#b08a5a'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.fillStyle = '#efe9dc'; ctx.fillRect(d.x + 0.4, d.y + 0.12, 0.4, 0.3); }
   const T = v.teacher, rad = S.range * CELL;
-  if (!teach) { torch(ctx, T, S, rad, '70,230,120', 0.24, 0.3); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.55)'; ctx.lineWidth = 0.05; ctx.stroke(); }
+  if (!teach) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); torch(ctx, T, S, rad, '70,230,120', 0.24, 0.3); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.55)'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.restore(); }
+  if (v.seat) {
+    const me = v.students.find(s => s.me), away = !me || Math.hypot(me.x - v.seat.x, me.y - v.seat.y) > 0.5;
+    ctx.save(); ctx.setLineDash([0.12, 0.1]); ctx.lineDashOffset = -time * 0.3;
+    ctx.beginPath(); ctx.arc(v.seat.x, v.seat.y, 0.42, 0, 2 * PI); ctx.strokeStyle = away ? `rgba(240,201,74,${0.6 + 0.4 * sin(time * 5)})` : 'rgba(240,201,74,.5)'; ctx.lineWidth = 0.06; ctx.stroke();
+    ctx.restore();
+  }
   for (const s of v.students) person(ctx, s, time, s.me);
+  if (v.copyFrac > 0) {
+    const me = v.students.find(s => s.me);
+    if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, 0.55, -PI / 2, -PI / 2 + 2 * PI * min(1, v.copyFrac)); ctx.strokeStyle = '#f0c94a'; ctx.lineWidth = 0.1; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt'; }
+  }
   person(ctx, { x: T.x, y: T.y, face: T.aim, teacher: true, num: 0 }, time, teach);
   if (teach) {
     if (!dark) dark = document.createElement('canvas');
@@ -65,11 +76,11 @@ export function draw(canvas, v, time) {
     const dc = dark.getContext('2d');
     dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, dark.width, dark.height);
     dc.fillStyle = 'rgba(0,0,0,.93)'; dc.fillRect(0, 0, dark.width, dark.height);
-    dc.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr); dc.globalCompositeOperation = 'destination-out';
-    torch(dc, T, S, rad, '0,0,0', 1, 0.5); dc.fillStyle = '#000'; dc.beginPath(); dc.arc(T.x, T.y, 0.7, 0, 2 * PI); dc.fill();
+    dc.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr); dc.globalCompositeOperation = 'destination-out'; dc.save(); dc.beginPath(); dc.rect(0, 0, L.W, L.H); dc.clip();
+    torch(dc, T, S, rad, '0,0,0', 1, 0.5); dc.fillStyle = '#000'; dc.beginPath(); dc.arc(T.x, T.y, 0.7, 0, 2 * PI); dc.fill(); dc.restore();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0);
     ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
-    cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.12)'; ctx.lineWidth = 0.04; ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.12)'; ctx.lineWidth = 0.04; ctx.stroke(); ctx.restore();
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const fs = max(10, min(14, cam.sc * 0.32)); ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';

@@ -13,6 +13,10 @@ const app = { pid: null, isHost: false, conn: null, peer: null, code: null, lobb
 const H = { players: [], teacher: null, S: { ...DEFAULTS }, conns: new Map(), game: null, inGame: new Set(), nextPid: 1, loop: null, state: 'lobby' };
 
 function show(id) { app.screen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function setRoomTag(code) { const t = $('#roomTag'); t.hidden = false; t.replaceChildren('Room ', el('b', { textContent: code })); }
+function homeMsg(txt, err) { const m = $('#homeMsg'); m.textContent = txt; m.classList.toggle('err', !!err); }
+const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const avatar = p => el('span', { className: 'av', textContent: p.bot ? '🤖' : p.name.slice(0, 1).toUpperCase(), style: `background:${p.bot ? '#2b3038' : `hsl(${hue(p.name)} 65% 68%)`}` });
 const cleanName = n => (String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16)) || 'Player';
 
 for (const b of document.querySelectorAll('.howtoBody')) b.append($('#howtoTpl').content.cloneNode(true));
@@ -43,7 +47,7 @@ function hostMsg(pid, m) {
 }
 async function createRoom() {
   const name = cleanName($('#nameIn').value);
-  $('#homeMsg').textContent = 'Creating room…';
+  homeMsg('Creating room…');
   try {
     const { code, peer } = await net.host({
       onJoin: () => {},
@@ -65,9 +69,9 @@ async function createRoom() {
     Object.assign(app, { code, peer, isHost: true, pid: 'h' });
     H.players = [{ pid: 'h', name }]; fixTeacher();
     history.replaceState(null, '', '?room=' + code);
-    $('#roomTag').textContent = 'Room ' + code;
+    setRoomTag(code);
     broadcastLobby(true);
-  } catch (e) { $('#homeMsg').textContent = 'Could not create a room: ' + (e.message || e.type || e); }
+  } catch (e) { homeMsg('Could not create a room: ' + (e.message || e.type || e), true); }
 }
 function startGame() {
   if (H.players.length < 2) return;
@@ -96,7 +100,7 @@ function toHost(m) { if (app.isHost) hostMsg('h', m); else if (app.conn?.open) a
 function clientMsg(m) {
   switch (m.type) {
     case 'welcome': app.pid = m.pid; break;
-    case 'full': $('#homeMsg').textContent = 'That room is full.'; break;
+    case 'full': homeMsg('That room is full.', true); break;
     case 'lobby':
       app.lobby = m;
       if (m.reset || app.screen === 'home' || app.screen === 'lobby') { app.view = null; show('lobby'); renderLobby(); }
@@ -108,17 +112,17 @@ function clientMsg(m) {
 }
 async function joinRoom(code) {
   code = code.trim().toUpperCase();
-  if (code.length !== 5) { $('#homeMsg').textContent = 'Room codes have 5 characters.'; return; }
-  $('#homeMsg').textContent = 'Joining…';
+  if (code.length !== 5) { homeMsg('Room codes have 5 characters.', true); return; }
+  homeMsg('Joining…');
   try {
     const { conn, peer } = await net.join(code, {
       onMsg: clientMsg,
       onClose: () => { alert('The host closed the room.'); location.href = location.pathname; },
     });
     Object.assign(app, { conn, peer, code, isHost: false });
-    $('#roomTag').textContent = 'Room ' + code;
+    setRoomTag(code);
     conn.send({ type: 'hello', name: cleanName($('#nameIn').value) });
-  } catch (e) { $('#homeMsg').textContent = e.message || String(e); }
+  } catch (e) { homeMsg(e.message || String(e), true); }
 }
 
 /* ---------------- lobby UI ---------------- */
@@ -126,20 +130,22 @@ function renderLobby() {
   const m = app.lobby, host = app.isHost, me = m.players.find(p => p.pid === app.pid);
   const share = $('#share'); share.replaceChildren();
   const link = location.origin + location.pathname + '?room=' + m.code;
-  const copyBtn = el('button', { className: 'small', textContent: 'Copy invite link', onclick: () => { navigator.clipboard?.writeText(link); copyBtn.textContent = 'Copied'; } });
-  share.append('Room code', el('code', { textContent: m.code }), copyBtn);
+  const copyBtn = el('button', { className: 'small', textContent: 'Copy invite link', onclick: () => { navigator.clipboard?.writeText(link); copyBtn.textContent = 'Copied ✓'; setTimeout(() => copyBtn.textContent = 'Copy invite link', 1500); } });
+  share.append(el('span', { className: 'code', textContent: m.code, title: 'Room code' }), copyBtn);
+  $('#pCount').textContent = m.players.length;
   const list = $('#playerList'); list.replaceChildren();
   for (const p of m.players) {
-    const row = el('div', { className: 'pl' }, el('span', { className: 'nm', textContent: p.name }));
+    const isT = p.pid === m.teacher, row = el('div', { className: 'pl' + (isT ? ' teach' : '') + (p.pid === app.pid ? ' me' : '') }, avatar(p), el('span', { className: 'nm', textContent: p.name }));
     if (p.pid === app.pid) row.append(el('span', { className: 'tag', textContent: 'you' }));
     if (p.host) row.append(el('span', { className: 'tag', textContent: 'host' }));
-    if (p.bot) row.append(el('span', { className: 'tag', textContent: 'bot' }));
-    if (p.pid === m.teacher) row.append(el('span', { className: 'tag t', textContent: 'teacher' }));
-    else if (p.noTeach) row.append(el('span', { className: 'tag', textContent: "won't teach" }));
+    row.append(el('span', { className: 'tag ' + (isT ? 't' : 'c'), textContent: isT ? '🔦 teacher' : 'cheater' }));
+    if (!isT && p.noTeach) row.append(el('span', { className: 'tag', textContent: "won't teach" }));
     row.append(el('span', { className: 'sp' }));
     if (host && !m.inGame) {
-      if (p.pid !== m.teacher) row.append(el('button', { className: 'small', textContent: 'Make teacher', onclick: () => { const q = pl(p.pid); if (q) q.noTeach = false; H.teacher = p.pid; broadcastLobby(); } }));
-      if (p.bot) row.append(el('button', { className: 'small', textContent: '×', title: 'Remove bot', onclick: () => { H.players = H.players.filter(q => q.pid !== p.pid); fixTeacher(); broadcastLobby(); } }));
+      const acts = el('span', { className: 'acts' });
+      if (!isT) acts.append(el('button', { className: 'small mk', title: 'Make teacher', onclick: () => { const q = pl(p.pid); if (q) q.noTeach = false; H.teacher = p.pid; broadcastLobby(); } }, '🔦', el('span', { className: 'lbl', textContent: ' Make teacher' })));
+      if (p.bot) acts.append(el('button', { className: 'small icon', textContent: '×', title: 'Remove bot', onclick: () => { H.players = H.players.filter(q => q.pid !== p.pid); fixTeacher(); broadcastLobby(); } }));
+      row.append(acts);
     }
     list.append(row);
   }
@@ -149,9 +155,10 @@ function renderLobby() {
   $('#noTeachBtn').textContent = me?.noTeach ? 'I can be the teacher' : "I won't be the teacher";
   $('#noTeachBtn').disabled = m.inGame;
   const t = m.players.find(p => p.pid === m.teacher);
-  $('#lobbyNote').textContent = m.inGame ? 'An exam is in progress. You will join the next round.'
-    : m.players.length < 2 ? 'Add a bot or invite a friend: you need at least 2 players.'
-    : `${t ? (t.pid === app.pid ? 'You' : t.name) : 'Nobody'} will be the teacher. ${m.players.length - 1} cheater${m.players.length > 2 ? 's' : ''}.`;
+  const note = $('#lobbyNote'); note.replaceChildren();
+  if (m.inGame) note.append('An exam is in progress. You will join the next round.');
+  else if (m.players.length < 2) note.append('Add a bot or invite a friend: you need at least 2 players.');
+  else note.append(el('b', { textContent: t ? (t.pid === app.pid ? 'You' : t.name) : 'Nobody' }), ` will be the teacher, against ${m.players.length - 1} cheater${m.players.length > 2 ? 's' : ''}.`, host ? '' : ' Waiting for the host to start.');
   $('#rulesWho').textContent = host ? 'you set these' : 'the host sets these';
   const S = m.S, auto = $('#r_auto');
   auto.checked = S.auto; auto.disabled = !host;
@@ -185,8 +192,19 @@ function startView(m) {
   const L = makeLayout(m.rows, m.cols);
   app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
-  keys.clear(); copyHeld = false; show('game');
+  keys.clear(); copyHeld = false; hudKey = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
+  const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
+  $('#introRole').textContent = T ? 'You are the' : 'You are a';
+  $('#introRole').style.color = T ? 'var(--grn)' : 'var(--yel)';
+  $('#introSub').textContent = T ? 'Teacher 🔦' : `Cheater · #${m.you.num}`;
+  const tips = T ? [`Walk with ${ctrl}; ${touch ? 'drag on the room' : 'aim with the mouse'} to point your torch.`, 'NPCs never move. Anyone walking, or copying with their head turned, is a cheater.', `${touch ? 'Tap' : 'Click'} a student to note their ID. You can list ${m.cap} and need ${m.need} right.`]
+    : [`Your seat is marked. Walk with ${ctrl}.`, `Stand next to the yellow topper (or a cheater with answers) and ${touch ? 'hold Copy' : 'hold Space'}.`, 'Stay out of the green torch, and be back in your seat at the bell.'];
+  $('#introTips').replaceChildren(...tips.map(t => el('li', { textContent: t })));
+  $('#intro').hidden = false;
+  clearTimeout(startView.t); startView.t = setTimeout(() => $('#intro').hidden = true, 7000);
 }
+$('#introBtn').onclick = () => $('#intro').hidden = true;
+function toast(txt, cls = '') { const t = el('div', { className: 'toast ' + cls, textContent: txt }); $('#toasts').append(t); setTimeout(() => t.remove(), 2300); }
 function onSnap(m) { app.view.snap = m; }
 const lerpA = (a, b, k) => a + angDiff(b, a) * k;
 function frame(ts) {
@@ -216,7 +234,7 @@ function frame(ts) {
     if (!teach) { const t = v.teacher; t.x += (snap.T.x - t.x) * k; t.y += (snap.T.y - t.y) * k; t.aim = lerpA(t.aim, snap.T.aim, k); }
   }
   lastRender = students;
-  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, seat: teach ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0 }, ts / 1000);
   hud(v);
 }
 requestAnimationFrame(frame);
@@ -225,28 +243,40 @@ const fmt = t => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':
 let hudKey = '';
 function hud(v) {
   const s = v.snap; if (!s) return;
-  $('#hudTime').textContent = fmt(s.t); $('#hudTime').classList.toggle('low', s.t < 30);
-  $('#hudRole').textContent = v.role === 'teacher' ? 'You are the teacher' : `You are #${v.myNum}, a cheater`;
-  let html, hint;
+  const tm = $('#hudTime'); tm.textContent = fmt(s.t); tm.classList.toggle('low', s.t < 30);
+  let hint, warn = false;
   if (v.role === 'teacher') {
+    if (s.flags.length > v.prevFlags) toast(`Noted #${s.flags[s.flags.length - 1]}`, 'r');
+    v.prevFlags = s.flags.length;
     const key = 'T' + s.flags.join(',');
     if (key !== hudKey) {
       hudKey = key;
-      const box = $('#hudInfo'); box.replaceChildren(el('div', { textContent: `Your list: ${s.flags.length}/${v.cap} (need ${v.need} correct)` }));
+      $('#hudRole').replaceChildren(el('span', { className: 'dot', style: 'background:var(--grn)' }), 'Teacher');
+      const box = $('#hudInfo'); box.replaceChildren(el('div', { className: 'listHead', innerHTML: `Your list <b>${s.flags.length}/${v.cap}</b> · need <b>${v.need}</b> right` }));
       const chips = el('div', { className: 'chips' });
       for (const n of s.flags) chips.append(el('span', { className: 'chip', textContent: `#${n} ×`, title: 'Remove from list', onclick: () => toHost({ type: 'flag', num: n }) }));
+      for (let i = s.flags.length; i < v.cap; i++) chips.append(el('span', { className: 'chip empty', textContent: '#__' }));
       box.append(chips);
     }
-    hint = s.flags.length >= v.cap ? 'List is full. Click a name to remove it.' : touch ? 'Drag to look around, tap a student to note them.' : 'Aim with the mouse, click a student to note them.';
+    hint = s.flags.length >= v.cap ? 'List is full. Click an ID to remove it.' : touch ? 'Drag to aim. Tap a student to note them.' : 'Aim with the mouse. Click a student to note them.';
   } else {
     const me = s.me, Q = v.S.questions, seated = Math.hypot(v.me.x - v.seat.x, v.me.y - v.seat.y) < 0.5;
-    html = `<div>Answers <span class="pips">${'●'.repeat(me.known)}${'○'.repeat(Q - me.known)}</span> ${me.known}/${Q} · ${seated ? 'in your seat ✓' : '<b>out of seat</b>'}</div><div class="bar"><i style="width:${(me.copyT / v.S.copySecs * 100).toFixed(1)}%"></i></div>`;
-    if (html !== hudKey) { hudKey = html; $('#hudInfo').innerHTML = html; }
-    hint = me.src != null ? `Copying from #${me.src}…` : me.known >= Q ? (seated ? 'All answers. Stay in your seat!' : 'All answers! Get back to your seat.')
-      : me.near != null ? `${touch ? 'Hold Copy' : 'Hold Space'} to copy from #${me.near}` : 'Stand next to someone with an answer you lack (the topper is yellow).';
-    if (s.t < 30 && !seated) hint = 'Time is almost up: get back to your seat!';
+    if (me.known > v.prevKnown) toast(me.known >= Q ? 'All answers copied! Back to your seat' : `Copied answer ${me.known}/${Q}`, me.known >= Q ? 'g' : 'y');
+    v.prevKnown = me.known;
+    const key = `C${me.known}${seated}`;
+    if (key !== hudKey) {
+      hudKey = key;
+      $('#hudRole').replaceChildren(el('span', { className: 'dot', style: 'background:var(--yel)' }), `Cheater #${v.myNum}`);
+      const ans = el('div', { className: 'ans' });
+      for (let i = 0; i < Q; i++) ans.append(el('i', { className: i < me.known ? 'on' : '' }));
+      ans.append(el('span', { textContent: `${me.known}/${Q} answers` }));
+      $('#hudInfo').replaceChildren(ans, el('span', { className: 'seat ' + (seated ? 'ok' : 'no'), textContent: seated ? 'In your seat' : 'Out of seat' }));
+    }
+    hint = me.src != null ? `Copying from #${me.src}… don't move` : me.known >= Q ? (seated ? 'All answers. Stay put until the bell!' : 'All answers! Get back to your seat.')
+      : me.near != null ? `${touch ? 'Hold Copy' : 'Hold Space'} to copy from #${me.near}` : 'Find someone with an answer you lack. The topper is yellow.';
+    if (s.t < 30 && !seated) { hint = 'The bell is coming: get back to your seat!'; warn = true; }
   }
-  $('#hint').textContent = hint;
+  const h = $('#hint'); h.textContent = hint; h.classList.toggle('warn', warn);
 }
 
 /* ---------------- input ---------------- */
@@ -298,15 +328,18 @@ $('#handinBtn').onclick = () => { if (confirm('Hand in your list now? This ends 
 function showResults(r) {
   document.body.classList.remove('teacher', 'cheater');
   const mine = r.cheaters.find(c => c.pid === app.pid), iAmT = r.teacherPid === app.pid;
-  $('#resHead').textContent = iAmT ? (r.teacherWin ? 'You caught them. Teacher wins!' : 'Too many got away. Teacher loses.')
-    : mine ? (mine.pass ? 'You passed!' : 'You failed.') : 'Exam over';
-  $('#resSub').textContent = `${r.teacher} (teacher) named ${r.correct} cheater${r.correct === 1 ? '' : 's'} correctly${r.wrong ? ` and ${r.wrong} innocent student${r.wrong === 1 ? '' : 's'}` : ''}; needed ${r.need} of ${r.cap}. ${r.teacherWin ? 'Teacher wins.' : 'Teacher loses.'}`;
+  const win = iAmT ? r.teacherWin : mine ? mine.pass : !r.teacherWin;
+  $('#resBanner').className = 'banner ' + (win ? 'win' : 'lose');
+  $('#resHead').textContent = iAmT ? (r.teacherWin ? '🔦 You caught them!' : '🙈 Too many got away')
+    : mine ? (mine.pass ? '🎓 You passed!' : mine.flagged ? '🚨 Caught cheating' : '📉 You failed') : 'Exam over';
+  $('#resSub').textContent = `${r.teacher} named ${r.correct} of ${r.cap} cheaters correctly${r.wrong ? ` (plus ${r.wrong} innocent student${r.wrong === 1 ? '' : 's'})` : ''} and needed ${r.need}. ${r.teacherWin ? 'Teacher wins.' : 'Teacher loses.'}`;
   const t = $('#resTable'); t.replaceChildren();
-  t.append(el('tr', {}, ...['Cheater', 'ID', 'Answers', 'In seat', 'On list', 'Result'].map(h => el('th', { textContent: h }))));
-  for (const c of r.cheaters) t.append(el('tr', {},
-    el('td', { textContent: c.name + (c.pid === app.pid ? ' (you)' : '') }), el('td', { textContent: '#' + c.num }), el('td', { textContent: `${c.known}/${r.Q}` }),
-    el('td', { textContent: c.seated ? 'yes' : 'no' }), el('td', { textContent: c.flagged ? 'yes' : 'no' }),
-    el('td', { className: c.pass ? 'pass' : 'fail', textContent: c.pass ? 'PASS' : 'FAIL' })));
+  t.append(el('tr', {}, ...['Cheater', 'ID', 'Answers', 'Seat', 'Listed', ''].map(h => el('th', { textContent: h }))));
+  for (const c of r.cheaters) t.append(el('tr', { className: c.pid === app.pid ? 'me' : '' },
+    el('td', { textContent: c.name + (c.pid === app.pid ? ' (you)' : '') }), el('td', { textContent: '#' + c.num }),
+    el('td', { className: c.known >= r.Q ? 'yes' : 'no', textContent: `${c.known}/${r.Q}` }),
+    el('td', { className: c.seated ? 'yes' : 'no', textContent: c.seated ? '✓' : '✗' }), el('td', { className: c.flagged ? 'no' : 'yes', textContent: c.flagged ? 'listed' : '–' }),
+    el('td', {}, el('span', { className: 'badge ' + (c.pass ? 'pass' : 'fail'), textContent: c.pass ? 'PASS' : 'FAIL' }))));
   $('#backBtn').style.display = app.isHost ? '' : 'none';
   $('#resWait').style.display = app.isHost ? 'none' : '';
   show('results');
@@ -315,11 +348,11 @@ function showResults(r) {
 /* ---------------- home ---------------- */
 $('#nameIn').value = localStorage.getItem('examhall-name') || '';
 $('#nameIn').addEventListener('change', () => localStorage.setItem('examhall-name', $('#nameIn').value.trim()));
-const needName = () => { if (!$('#nameIn').value.trim()) { $('#homeMsg').textContent = 'Enter your name first.'; $('#nameIn').focus(); return false; } localStorage.setItem('examhall-name', $('#nameIn').value.trim()); return true; };
+const needName = () => { if (!$('#nameIn').value.trim()) { homeMsg('Enter your name first.', true); $('#nameIn').focus(); return false; } localStorage.setItem('examhall-name', $('#nameIn').value.trim()); return true; };
 $('#createBtn').onclick = () => needName() && createRoom();
 $('#joinBtn').onclick = () => needName() && joinRoom($('#codeIn').value);
 $('#codeIn').addEventListener('keydown', e => e.key === 'Enter' && $('#joinBtn').click());
 const qr = new URLSearchParams(location.search).get('room');
-if (qr) { $('#codeIn').value = qr.toUpperCase(); $('#homeMsg').textContent = 'Enter your name and press Join.'; }
+if (qr) { $('#codeIn').value = qr.toUpperCase(); homeMsg('Enter your name and press Join.'); }
 setNeedTxt(DEFAULTS.needPct);
 show('home');
