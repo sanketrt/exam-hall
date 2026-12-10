@@ -14,7 +14,8 @@ export function startBackground(cv) {
   for (let i = 0; i < n; i++) items.push(spawn(rnd() * h));
   let last = performance.now();
   const loop = t => {
-    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (t - last < 31) { requestAnimationFrame(loop); return; } // slow drift: 30 fps is plenty
+    const dt = Math.min(0.08, (t - last) / 1000); last = t;
     if (!document.body.classList.contains('noBg') && !document.hidden) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
       for (const o of items) {

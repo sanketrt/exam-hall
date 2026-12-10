@@ -3,7 +3,7 @@ import { Game, DEFAULTS } from './sim.js';
 import { draw } from './render.js';
 import { randomLook } from './looks.js';
 
-let G = null, raf = 0, last = 0, acc = 0, on = false;
+let G = null, raf = 0, last = 0, acc = 0, on = false, io = null, visible = true;
 function newGame() {
   const names = ['Mr. Bose', 'Maya', 'Leo', 'Zara'];
   const players = names.map((n, i) => ({ pid: 'd' + i, name: n, bot: true, looks: { student: randomLook('student'), teacher: { coat: 'green', hat: 'none', glasses: 'halfmoon', face: 'mustache' } } }));
@@ -21,11 +21,13 @@ function view() {
 function loop(t) {
   if (!on) return;
   const cv = document.getElementById('demo');
-  if (cv && cv.offsetParent && !document.hidden) {
+  if (cv && !io) { io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }); io.observe(cv); }
+  if (cv && cv.offsetParent && visible && !document.hidden) {
     acc += Math.min(0.1, (t - (last || t)) / 1000);
-    while (acc > 1 / 30) { G.tick(1 / 30); acc -= 1 / 30; }
+    let ticked = false;
+    while (acc > 1 / 30) { G.tick(1 / 30); acc -= 1 / 30; ticked = true; }
     if (G.over) newGame();
-    draw(cv, view(), t / 1000);
+    if (ticked) draw(cv, view(), t / 1000); // the sim runs at 30 Hz, so redrawing between ticks shows nothing new
   }
   last = t; raf = requestAnimationFrame(loop);
 }

@@ -3,7 +3,7 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
 body{background:radial-gradient(1200px 500px at 50% -200px,#1d2430 0,transparent 70%),var(--bg)}
-header{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line);background:rgba(16,18,21,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+header{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line);background:rgba(16,18,21,.85);position:sticky;top:0;z-index:5}
 .brand{font-weight:800;font-size:18px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
 .logo{width:30px;height:30px;border-radius:8px;display:block}
 .pill{font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--panel)}
@@ -127,7 +127,7 @@ kbd{font:600 12px ui-monospace,monospace;background:#0f1114;border:1px solid #3a
 .touch #joy{display:block}
 .touch.cheater #copyBtn{display:block}
 .teacher #handinBtn{display:block}
-#intro{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,9,11,.72);backdrop-filter:blur(3px);padding:16px}
+#intro{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,9,11,.72);padding:16px}
 .introCard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 26px 22px;max-width:420px;width:100%;text-align:center;animation:pop .3s ease;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
 .introRole{font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
@@ -388,7 +388,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;bac
 h1,h2,h3,.brand,.introSub,#resHead,.timer,.code,.coins,button.big,.shopHead h2,.tile b{font-family:var(--fd)}
 h1,h2,h3{font-weight:700;letter-spacing:0}
 /* header */
-header{height:60px;background:rgba(13,16,22,.72);backdrop-filter:blur(14px) saturate(1.4);border-bottom:1px solid rgba(255,255,255,.06);z-index:20;gap:10px}
+header{height:60px;background:rgba(13,16,22,.72);border-bottom:1px solid rgba(255,255,255,.06);z-index:20;gap:10px}
 .brand{font-size:22px;font-weight:700;cursor:pointer;user-select:none}
 .brand .logo{width:34px;height:34px;border-radius:10px;box-shadow:0 4px 14px rgba(240,201,74,.3);transition:transform .4s var(--spring)}
 .brand:hover .logo{transform:rotate(-10deg) scale(1.08)}
@@ -419,7 +419,7 @@ button:disabled,button:disabled:hover{transform:none;box-shadow:none}
 input{border-radius:12px;background:#0b0e13;border:1.5px solid #2f3643;box-shadow:inset 0 2px 6px rgba(0,0,0,.35);transition:border-color .2s,box-shadow .2s}
 input:focus{border-color:var(--yel);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 0 0 4px rgba(240,201,74,.14)}
 /* cards + screen transitions */
-.card{background:linear-gradient(180deg,rgba(30,35,44,.86),rgba(21,25,32,.86));border:1px solid rgba(255,255,255,.07);border-radius:20px;backdrop-filter:blur(8px);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 20px 50px rgba(0,0,0,.32)}
+.card{background:linear-gradient(180deg,rgba(30,35,44,.86),rgba(21,25,32,.86));border:1px solid rgba(255,255,255,.07);border-radius:20px;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 20px 50px rgba(0,0,0,.32)}
 .screen.on{animation:screenIn .5s var(--ease)}
 @keyframes screenIn{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:none}}
 .screen.on .card,.screen.on .hero,.screen.on .demoFrame,.screen.on .banner,.screen.on .tiles{animation:rise .6s var(--ease) both}
@@ -441,7 +441,7 @@ input:focus{border-color:var(--yel);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0
 .demoFrame{position:relative;border-radius:26px;padding:10px;background:linear-gradient(160deg,#2b313c,#181c23);box-shadow:0 0 0 1px rgba(255,255,255,.07),0 40px 80px rgba(0,0,0,.55),0 0 120px rgba(79,220,138,.08);transform:perspective(1200px) rotateY(-7deg) rotateX(3deg);animation:rise .7s var(--ease) both,float 7s ease-in-out .7s infinite}
 @keyframes float{50%{transform:perspective(1200px) rotateY(-4deg) rotateX(1deg) translateY(-8px)}}
 #demo{display:block;width:100%;aspect-ratio:1/1.02;border-radius:18px;background:#0b0d11}
-.demoTag{position:absolute;left:22px;bottom:22px;display:flex;align-items:center;gap:8px;font:700 13px var(--fb);background:rgba(10,12,16,.82);border:1px solid rgba(255,255,255,.1);padding:5px 12px;border-radius:999px;backdrop-filter:blur(6px)}
+.demoTag{position:absolute;left:22px;bottom:22px;display:flex;align-items:center;gap:8px;font:700 13px var(--fb);background:rgba(10,12,16,.82);border:1px solid rgba(255,255,255,.1);padding:5px 12px;border-radius:999px}
 .liveDot{width:9px;height:9px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 0 0 rgba(255,77,94,.6);animation:live 1.6s infinite}
 @keyframes live{70%{box-shadow:0 0 0 8px rgba(255,77,94,0)}}
 .card.play{padding:22px 24px}
@@ -462,10 +462,10 @@ input:focus{border-color:var(--yel);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0
 .tag{border-radius:999px;padding:1px 8px}
 /* game */
 #game{inset:60px 0 0 0;z-index:2}
-.timer{font-family:var(--fd);font-weight:700;font-size:24px;letter-spacing:1px;background:rgba(12,14,19,.82);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);padding:3px 20px}
+.timer{font-family:var(--fd);font-weight:700;font-size:24px;letter-spacing:1px;background:rgba(12,14,19,.82);border:1px solid rgba(255,255,255,.1);padding:3px 20px}
 .timer.tickPop{animation:tickPop .35s var(--spring)}
 @keyframes tickPop{from{transform:translateX(-50%) scale(1.25)}to{transform:translateX(-50%) scale(1)}}
-#hud{background:rgba(12,14,19,.8);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);border-radius:16px}
+#hud{background:rgba(12,14,19,.8);border:1px solid rgba(255,255,255,.08);border-radius:16px}
 #hudRole{font-family:var(--fd);font-weight:600;font-size:16px}
 .introCard{border-radius:24px;background:linear-gradient(180deg,#232935,#181c24);border:1px solid rgba(255,255,255,.08);animation:introIn .7s var(--spring) both;padding-top:22px}
 @keyframes introIn{from{opacity:0;transform:perspective(800px) rotateX(35deg) translateY(40px) scale(.85)}to{opacity:1;transform:none}}
@@ -481,7 +481,7 @@ input:focus{border-color:var(--yel);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0
 .itemBtn:hover{transform:translateY(-2px) scale(1.05)}
 /* toasts (global) */
 #toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
-.toast{font-family:var(--fb);font-weight:800;background:rgba(14,16,21,.92);backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.45);animation:toast2 2.3s var(--spring) forwards}
+.toast{font-family:var(--fb);font-weight:800;background:rgba(14,16,21,.92);box-shadow:0 10px 30px rgba(0,0,0,.45);animation:toast2 2.3s var(--spring) forwards}
 @keyframes toast2{0%{opacity:0;transform:translateY(16px) scale(.8)}12%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px) scale(.96)}}
 body.touch[data-screen=game] #toasts{bottom:170px}
 /* results */
@@ -525,7 +525,7 @@ body.touch[data-screen=game] #toasts{bottom:170px}
 #acctBtn{white-space:nowrap}@media(max-width:560px){#demo{aspect-ratio:1.7/1}.homeR{max-width:100%}.hero h1{font-size:34px}.kick{font-size:12px}}
 #boostFx{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px 20px rgba(255,214,70,.28);transition:opacity .35s}
 .fxBar{position:absolute;right:14px;bottom:86px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:4;pointer-events:none}
-.fxChip{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;min-width:150px;padding:6px 10px 8px;border-radius:12px;background:rgba(12,14,19,.85);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);font-size:13px;animation:fxIn .35s var(--spring) both;transition:opacity .45s,transform .45s}
+.fxChip{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;min-width:150px;padding:6px 10px 8px;border-radius:12px;background:rgba(12,14,19,.85);border:1px solid rgba(255,255,255,.1);font-size:13px;animation:fxIn .35s var(--spring) both;transition:opacity .45s,transform .45s}
 .fxChip .icw{width:20px;height:20px}
 .fxChip b{font:700 13px var(--fd);font-variant-numeric:tabular-nums}
 .fxChip i{grid-column:1/-1;height:4px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
@@ -540,7 +540,7 @@ body.touch[data-screen=game] #toasts{bottom:170px}
 .touch .fxBar{bottom:auto;top:160px;right:84px}
 .fxChip.stun{border-color:rgba(255,236,140,.6)}.fxChip.stun u{background:linear-gradient(90deg,#fff,#ffe36e)}
 .coinIco{animation:none}
-.modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(6,8,11,.6);backdrop-filter:blur(4px);padding:14px;animation:fade .2s ease}
+.modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(6,8,11,.6);padding:14px;animation:fade .2s ease}
 .modalCard{width:min(520px,100%);max-height:calc(100vh - 28px);overflow:auto;background:linear-gradient(180deg,#232935,#181c24);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:20px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:introIn .45s var(--spring) both}
 .modalCard h2{font-size:22px;margin:0}
 .keysList{display:grid;gap:4px;margin:12px 0 4px}
@@ -631,3 +631,12 @@ body.touch[data-screen=game] #toasts{top:218px;bottom:auto}
 .qrFoot{margin:12px 0 0}
 .share .code.nearby{font-size:14px;letter-spacing:.5px}
 #qrBtns{justify-content:center;gap:8px;margin-top:4px}
+/* no backdrop blur: it re-blurs every frame over animated canvases. Slightly more solid panels instead. */
+header{background:rgba(13,16,22,.94)}
+.card{background:linear-gradient(180deg,rgba(30,35,44,.95),rgba(21,25,32,.95))}
+.demoTag,.timer{background:rgba(10,12,16,.9)}
+#hud{background:rgba(12,14,19,.92)}
+.toast{background:rgba(14,16,21,.97)}
+.fxChip{background:rgba(12,14,19,.93)}
+.modal{background:rgba(6,8,11,.78)}
+#intro{background:rgba(8,9,11,.82)}

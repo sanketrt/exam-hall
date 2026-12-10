@@ -48,28 +48,40 @@ export function person(ctx, s, time, me) {
   ctx.restore();
 }
 
+function roomLayer(g, L, cam, dpr, cw, ch) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b0d11'; g.fillRect(0, 0, cw, ch);
+  g.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 30; g.fillStyle = '#6b5236'; g.fillRect(0, 0, L.W, L.H); g.restore();
+  g.strokeStyle = '#2e2216'; g.lineWidth = 0.18; g.strokeRect(-0.09, -0.09, L.W + 0.18, L.H + 0.18);
+  for (let i = 0, y = 0; y < L.H; i++, y += 0.5) {
+    const h = ((i * 73) % 11) / 11; g.fillStyle = `rgba(${h > .5 ? '255,230,190' : '0,0,0'},${0.025 + (h % .5) * 0.06})`; g.fillRect(0, y, L.W, 0.5);
+    g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, y, L.W, 0.025);
+    for (let x = ((i * 37) % 7) * 0.55; x < L.W; x += 3.1 + ((i * 13 + x * 7) % 5) * 0.3) g.fillRect(x, y, 0.025, 0.5);
+  }
+  const vg = g.createRadialGradient(L.W / 2, L.H / 2, Math.min(L.W, L.H) * 0.3, L.W / 2, L.H / 2, Math.max(L.W, L.H) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = vg; g.fillRect(0, 0, L.W, L.H);
+  g.fillStyle = '#1f3d2b'; g.fillRect(1, 0, L.W - 2, BOARD); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(1, BOARD - 0.06, L.W - 2, 0.06);
+  const td = L.tdesk; g.fillStyle = '#4a321c'; g.fillRect(td.x, td.y, td.w, td.h);
+  for (const d of L.desks) {
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(d.x + 0.06, d.y + 0.1, d.w, d.h);
+    g.fillStyle = '#b08a5a'; g.fillRect(d.x, d.y, d.w, d.h); g.fillStyle = '#c29b69'; g.fillRect(d.x, d.y, d.w, 0.07); g.fillStyle = '#8f6c42'; g.fillRect(d.x, d.y + d.h - 0.05, d.w, 0.05);
+    g.fillStyle = '#efe9dc'; g.fillRect(d.x + 0.4, d.y + 0.12, 0.4, 0.3); g.fillStyle = 'rgba(90,100,120,.35)'; for (let k = 0; k < 3; k++) g.fillRect(d.x + 0.45, d.y + 0.18 + k * 0.08, 0.28 - k * 0.05, 0.02);
+  }
+}
 export function draw(canvas, v, time) {
-  const dpr = window.devicePixelRatio || 1, cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight; // >2x costs pixels nobody can see
   if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
   const ctx = canvas.getContext('2d'), { L, S } = v, cam = camera(L, cw, ch), teach = v.role === 'teacher';
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0b0d11'; ctx.fillRect(0, 0, cw, ch);
+  // The room itself (floor, planks, vignette, board, desks) never changes mid-exam: draw it once, then copy it each frame.
+  let st = canvas._room;
+  const rk = `${canvas.width}x${canvas.height}/${cam.sc}/${cam.ox}/${cam.oy}`;
+  if (!st || st.key !== rk || st.L !== L) {
+    st = canvas._room = st || { c: document.createElement('canvas') };
+    st.key = rk; st.L = L; st.c.width = canvas.width; st.c.height = canvas.height;
+    roomLayer(st.c.getContext('2d'), L, cam, dpr, cw, ch);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(st.c, 0, 0);
   ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 30; ctx.fillStyle = '#6b5236'; ctx.fillRect(0, 0, L.W, L.H); ctx.restore();
-  ctx.strokeStyle = '#2e2216'; ctx.lineWidth = 0.18; ctx.strokeRect(-0.09, -0.09, L.W + 0.18, L.H + 0.18);
-  for (let i = 0, y = 0; y < L.H; i++, y += 0.5) {
-    const h = ((i * 73) % 11) / 11; ctx.fillStyle = `rgba(${h > .5 ? '255,230,190' : '0,0,0'},${0.025 + (h % .5) * 0.06})`; ctx.fillRect(0, y, L.W, 0.5);
-    ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(0, y, L.W, 0.025);
-    for (let x = ((i * 37) % 7) * 0.55; x < L.W; x += 3.1 + ((i * 13 + x * 7) % 5) * 0.3) ctx.fillRect(x, y, 0.025, 0.5);
-  }
-  const vg = ctx.createRadialGradient(L.W / 2, L.H / 2, Math.min(L.W, L.H) * 0.3, L.W / 2, L.H / 2, Math.max(L.W, L.H) * 0.75);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, L.W, L.H);
-  ctx.fillStyle = '#1f3d2b'; ctx.fillRect(1, 0, L.W - 2, BOARD); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(1, BOARD - 0.06, L.W - 2, 0.06);
-  const td = L.tdesk; ctx.fillStyle = '#4a321c'; ctx.fillRect(td.x, td.y, td.w, td.h);
-  for (const d of L.desks) {
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(d.x + 0.06, d.y + 0.1, d.w, d.h);
-    ctx.fillStyle = '#b08a5a'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.fillStyle = '#c29b69'; ctx.fillRect(d.x, d.y, d.w, 0.07); ctx.fillStyle = '#8f6c42'; ctx.fillRect(d.x, d.y + d.h - 0.05, d.w, 0.05);
-    ctx.fillStyle = '#efe9dc'; ctx.fillRect(d.x + 0.4, d.y + 0.12, 0.4, 0.3); ctx.fillStyle = 'rgba(90,100,120,.35)'; for (let k = 0; k < 3; k++) ctx.fillRect(d.x + 0.45, d.y + 0.18 + k * 0.08, 0.28 - k * 0.05, 0.02);
-  }
   const T = v.teacher, rad = S.range * CELL;
   if (!teach) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); torch(ctx, T, S, rad, '70,230,120', 0.24, 0.3); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.55)'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.restore(); }
   if (v.seat) {
@@ -144,13 +156,15 @@ export function draw(canvas, v, time) {
   }
   if (teach) {
     if (!dark) dark = document.createElement('canvas');
-    if (dark.width !== canvas.width || dark.height !== canvas.height) { dark.width = canvas.width; dark.height = canvas.height; }
+    // the darkness is a soft mask, so half resolution looks the same and fills a quarter of the pixels
+    const dw = Math.ceil(canvas.width / 2), dh = Math.ceil(canvas.height / 2), hk = dpr / 2;
+    if (dark.width !== dw || dark.height !== dh) { dark.width = dw; dark.height = dh; }
     const dc = dark.getContext('2d');
     dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, dark.width, dark.height);
     dc.fillStyle = 'rgba(0,0,0,.93)'; dc.fillRect(0, 0, dark.width, dark.height);
-    dc.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr); dc.globalCompositeOperation = 'destination-out'; dc.save(); dc.beginPath(); dc.rect(0, 0, L.W, L.H); dc.clip();
+    dc.setTransform(cam.sc * hk, 0, 0, cam.sc * hk, cam.ox * hk, cam.oy * hk); dc.globalCompositeOperation = 'destination-out'; dc.save(); dc.beginPath(); dc.rect(0, 0, L.W, L.H); dc.clip();
     torch(dc, T, S, rad, '0,0,0', 1, 0.5); dc.fillStyle = '#000'; dc.beginPath(); dc.arc(T.x, T.y, 0.7, 0, 2 * PI); dc.fill(); dc.restore();
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(dark, 0, 0, canvas.width, canvas.height);
     ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.12)'; ctx.lineWidth = 0.04; ctx.stroke(); ctx.restore();
   }
