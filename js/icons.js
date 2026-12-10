@@ -29,13 +29,6 @@ export const ICONS = {
     <circle cx="13" cy="38" r="7.5" fill="#2b2f36"/><circle cx="35" cy="38" r="7.5" fill="#2b2f36"/>
     <circle cx="13" cy="38" r="5" fill="#5fb7ff"/><circle cx="35" cy="38" r="5" fill="#5fb7ff"/>
     <circle cx="11.5" cy="36.5" r="1.7" fill="#fff" opacity=".8"/><circle cx="33.5" cy="36.5" r="1.7" fill="#fff" opacity=".8"/>`),
-  trap: svg(`
-    <rect x="3" y="18" width="42" height="22" rx="3" fill="#c9965a"/>
-    <rect x="3" y="35" width="42" height="5" rx="2" fill="#a87a44"/>
-    <path d="M9 24h30M9 32h30" stroke="#9a6d3a" stroke-width="1" opacity=".5"/>
-    <rect x="8" y="21" width="32" height="14" rx="2" fill="none" stroke="#c2c7cf" stroke-width="2.6"/>
-    <path d="M24 21v14" stroke="#c2c7cf" stroke-width="2.6"/>
-    <circle cx="24" cy="28" r="3" fill="none" stroke="#8a9099" stroke-width="2"/>
-    <path d="M30 13l12 6-12 3z" fill="#ffd34a"/><circle cx="34" cy="17" r="1.2" fill="#e0a92a"/><circle cx="37.5" cy="19" r="0.9" fill="#e0a92a"/>`),
+  trap: '<span class="emo">🪤</span>',
 };
 export const icon = (id, cls = '') => { const s = document.createElement('span'); s.className = 'icw ' + cls; s.innerHTML = ICONS[id] || ''; return s; };

@@ -5,7 +5,7 @@ export const TOOLS = {
   skates: { name: 'Skates', icon: '🛼', price: 30, role: 'any', desc: 'Move 30% faster for a whole exam, as a cheater or as the teacher.' },
   drink: { name: 'Energy drink', icon: '⚡', price: 15, role: 'any', desc: 'Drink it mid-exam for a 6-second sprint (+70% speed). Press F or tap its button.' },
   smog: { name: 'Smog grenade', icon: '💨', price: 40, role: 'cheater', desc: 'Throw it mid-exam: the teacher\'s torch shrinks to 1 desk for 5 seconds. Press G or tap its button.' },
-  trap: { name: 'Mouse traps', icon: '🪤', price: 35, role: 'teacher', desc: '3 hidden traps for one exam. Press T or tap its button to drop one in an aisle. A cheater who walks over it is stuck for 2.5 s, and you get an alarm.' },
+  trap: { name: 'Trap', icon: '🪤', price: 35, role: 'teacher', desc: '3 hidden traps for one exam. Press T or tap its button to drop one in an aisle. A cheater who walks over it is stuck for 2.5 s, and you get an alarm.' },
   binoculars: { name: 'Binoculars', icon: '🔭', price: 30, role: 'teacher', desc: 'Your torch reaches 2 desks further for a whole exam.' },
 };
 export const SKATE_MUL = 1.3, BINO_RANGE = 2, DRINK_MUL = 1.7, DRINK_SECS = 6, SMOG_SECS = 5, SMOG_RANGE = 1;
