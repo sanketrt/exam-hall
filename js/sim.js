@@ -1,5 +1,5 @@
 export const CELL = 2, FRONT = 3, R = 0.28, SPEED = 3, TSPEED = 3.2, COPY_DIST = 2.2, BOARD = 0.35;
-export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 10, examMin: 5, angle: 70, range: 7, needPct: 60 };
+export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 10, examMin: 5, angle: 70, range: 4, needPct: 60 };
 export const LIMITS = { rows: [2, 12], cols: [2, 12], questions: [1, 20], copySecs: [1, 120], examMin: [1, 30], angle: [10, 180], range: [1, 20], needPct: [1, 100] };
 const { PI, hypot, atan2, sin, cos, min, max, floor, ceil, abs, sqrt } = Math;
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
