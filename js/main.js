@@ -2,7 +2,7 @@ import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPE
 import * as net from './net.js';
 import { draw, toWorld } from './render.js';
 import { icon } from './icons.js';
-import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, trapSpotOk, cleanLook, randomLook } from './looks.js';
+import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
 import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have } from './profile.js';
 import { openShop, shopBack, openHistory, preview } from './shop.js';
 import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
@@ -322,7 +322,7 @@ function effects(v, snap, dt, ts) {
   if (boost > 0) chips.push(['drink', 'Sprint', boost / DRINK_SECS, boost]);
   if (snap?.stun > 0) chips.push(['stun', v.role === 'teacher' ? 'Stunned' : 'Teacher stunned', snap.stun / STUN_SECS, snap.stun]);
   if (snap?.smog > 0) chips.push(['smog', v.role === 'teacher' ? 'Smogged' : 'Smog', snap.smog / SMOG_SECS, snap.smog]);
-  if (snap?.trapped > 0) chips.push(['trap', 'Stuck', snap.trapped / 2.5, snap.trapped]);
+  if (snap?.trapped > 0) chips.push(['trap', 'Stuck', snap.trapped / TRAP_SECS, snap.trapped]);
   const bar = $('#fxBar'), have = new Set(chips.map(c => c[0]));
   for (const c of [...bar.children]) if (!have.has(c.dataset.k) && !c.classList.contains('out')) { c.classList.add('out'); setTimeout(() => c.remove(), 450); }
   for (const [k, name, frac, rem] of chips) {
