@@ -1,5 +1,5 @@
 import { CELL, BOARD } from './sim.js';
-import { bodyColor, drawHead, drawBody, drawDesk, SMOG_SECS as SMOG_T, SMOG_LINGER } from './looks.js';
+import { bodyColor, drawHead, drawBody, drawDesk, SMOG_SECS as SMOG_T, SMOG_LINGER, STUN_SECS } from './looks.js';
 const { PI, cos, sin, max, min } = Math;
 let dark = null;
 
@@ -140,6 +140,24 @@ export function draw(canvas, v, time) {
       ctx.save(); ctx.translate(T.x + cos(ang) * r, T.y + sin(ang) * r * 0.8); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, pr, 0, 2 * PI); ctx.fill(); ctx.restore();
     }
     if (teach) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(150,152,160,${a * 0.4})`; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
+  }
+  if (v.stunT != null) {
+    const t = v.stunT;
+    // burst: expanding ring + flash at the teacher for everyone
+    if (t < 0.6) { const k = t / 0.6; ctx.beginPath(); ctx.arc(T.x, T.y, 0.3 + k * 4, 0, 2 * PI); ctx.strokeStyle = `rgba(255,250,220,${(1 - k) * 0.9})`; ctx.lineWidth = 0.25 * (1 - k) + 0.03; ctx.stroke();
+      const g = ctx.createRadialGradient(T.x, T.y, 0, T.x, T.y, 3); g.addColorStop(0, `rgba(255,255,240,${(1 - k) * 0.9})`); g.addColorStop(1, 'rgba(255,255,240,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(T.x, T.y, 3, 0, 2 * PI); ctx.fill(); }
+    // dizzy stars circling the teacher's head while frozen
+    const sa = t < STUN_SECS ? min(1, t / 0.3) : max(0, 1 - (t - STUN_SECS) / 0.8);
+    for (let k = 0; k < 4; k++) {
+      const an = time * 4 + k * PI / 2, sx = T.x + cos(an) * 0.5, sy = T.y - 0.15 + sin(an) * 0.22;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(time * 6); ctx.globalAlpha = sa; ctx.fillStyle = '#ffe36e'; ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = i * PI / 5, r = i % 2 ? 0.05 : 0.12; ctx.lineTo(cos(a) * r, sin(a) * r); } ctx.fill(); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    if (teach) { // white-out that eases back to normal
+      const w = t < STUN_SECS ? (t < 1 ? 0.95 - t * 0.25 : 0.7 * (1 - (t - 1) / (STUN_SECS - 1)) + 0.05) : max(0, 0.05 * (1 - (t - STUN_SECS) / 0.8));
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(255,252,240,${max(0, w)})`; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+    }
   }
   if (teach) for (const [x, y] of v.traps || []) trapAt(x, y, false, 0.8);
   for (const [x, y, rem] of v.alarms || []) {

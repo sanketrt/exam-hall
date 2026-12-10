@@ -132,6 +132,8 @@ const SFX = {
   alarm: () => { for (let i = 0; i < 6; i++) tone(i % 2 ? 660 : 990, 0.11, 'square', 0.03, i * 0.12); },
   smog: () => { tone(1800, 0.04, 'triangle', 0.05); noise(0.05, 0.06, 'highpass', 5000, 1, 0.02); tone(240, 0.08, 'square', 0.04, 0.25, 0.5); noise(0.15, 0.3, 'lowpass', 800, 1, 0.3); noise(2.2, 0.14, 'bandpass', 3500, 0.8, 0.32, 900, 0, 0.15); },
   gulp: () => { noise(0.12, 0.12, 'highpass', 3000, 1, 0, 6000); noise(0.06, 0.08, 'bandpass', 1500, 4, 0.05); [0.3, 0.6, 0.9].forEach(w => { tone(220, 0.09, 'sine', 0.12, w, 1.8); noise(0.05, 0.03, 'lowpass', 600, 2, w); }); tone(300, 0.3, 'sine', 0.05, 1.15, 2.5); },
+  stun: () => { tone(1800, 0.04, 'triangle', 0.05); noise(0.04, 0.05, 'highpass', 5000, 1, 0.02); tone(900, 0.05, 'triangle', 0.04, 0.2); noise(0.35, 0.45, 'lowpass', 1800, 0.7, 0.35, 120); tone(70, 0.4, 'sine', 0.3, 0.35, 0.5); },
+  stunHit: () => { noise(0.5, 0.5, 'lowpass', 2400, 0.7, 0, 100); tone(60, 0.5, 'sine', 0.35, 0, 0.5); tone(3600, 2.8, 'sine', 0.045, 0.15); tone(3620, 2.8, 'sine', 0.03, 0.15); },
   zoom: () => { noise(0.5, 0.06, 'bandpass', 400, 3, 0, 3000, 0, 0.2); tone(500, 0.3, 'sine', 0.03, 0.1, 2); },
   speed: () => { noise(0.4, 0.06, 'bandpass', 600, 2, 0, 4000, 0, 0.1); },
   // rounds

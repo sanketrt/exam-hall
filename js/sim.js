@@ -1,4 +1,4 @@
-import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, TRAP_SEE, trapSpotOk, smogRange } from './looks.js';
+import { cleanLook, SKATE_MUL, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_RANGE, TRAP_N, TRAP_SECS, TRAP_R, TRAP_SEE, trapSpotOk, smogRange, STUN_SECS, stunRange } from './looks.js';
 export const CELL = 2, FRONT = 3, R = 0.28, SPEED = 3, TSPEED = 3.2, COPY_DIST = 2.2, BOARD = 0.35;
 export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 5, examMin: 5, angle: 70, range: 4, needPct: 60, tools: true };
 export const LIMITS = { rows: [2, 12], cols: [2, 12], questions: [1, 20], copySecs: [1, 120], examMin: [1, 30], angle: [10, 180], range: [1, 20], needPct: [1, 100] };
@@ -145,7 +145,7 @@ export class Game {
       const seat = this.L.seats[si];
       return { i: k, num: pool[k], seat, x: seat.x, y: seat.y, face: -PI / 2, topper: false, pid: null, name: '', bot: false, known: new Set(), copy: null, prog: null, walking: false, lastMove: -9, lastIn: null, mvx: 0, mvy: 0, writing: 0, flagged: false, inp: { copy: false }, ai: null };
     });
-    cheaters.forEach((p, k) => { const s = this.students[k]; s.pid = p.pid; s.name = p.name; s.bot = !!p.bot; if (s.bot) s.ai = newCheaterAI(rnd); s.look = cleanLook('student', p.looks?.student); const t = this.S.tools ? p.tools || {} : {}; s.skates = !!t.skates; s.drink = !!t.drink; s.smog = !!t.smog; });
+    cheaters.forEach((p, k) => { const s = this.students[k]; s.pid = p.pid; s.name = p.name; s.bot = !!p.bot; if (s.bot) s.ai = newCheaterAI(rnd); s.look = cleanLook('student', p.looks?.student); const t = this.S.tools ? p.tools || {} : {}; s.skates = !!t.skates; s.drink = !!t.drink; s.smog = !!t.smog; s.stun = !!t.stun; });
     for (const s of this.students) s.spd = SPEED * (s.skates ? SKATE_MUL : 1);
     this.students[cheaters.length].topper = true;
     const taken = new Set(players.map(p => p.name)), names = shuffle(NPC_NAMES.filter(n => !taken.has(n)), rnd);
@@ -155,7 +155,7 @@ export class Game {
     this.byNum = new Map(this.students.map(s => [s.num, s]));
     this.bino = this.S.tools && !!tp.tools?.binoculars;
     if (this.bino) this.S.range += BINO_RANGE;
-    this.baseRange = this.S.range; this.smogUntil = -1; this.traps = []; this.alarms = [];
+    this.baseRange = this.S.range; this.smogUntil = -1; this.stunUntil = -1; this.traps = []; this.alarms = [];
     const tt = this.S.tools ? tp.tools || {} : {};
     this.teacher = { pid: teacherPid, name: tp.name, bot: !!tp.bot, look: cleanLook('teacher', tp.looks?.teacher), skates: !!tt.skates, drink: !!tt.drink, spd: TSPEED * (tt.skates ? SKATE_MUL : 1), boostUntil: -1, traps: tt.trap ? TRAP_N : 0, x: this.L.W / 2, y: 1.9, aim: PI / 2, lastIn: null, lastMove: -9, ai: tp.bot ? newTeacherAI(rnd) : null };
     this.cap = cheaters.length; this.need = max(1, ceil(this.S.needPct / 100 * this.cap));
@@ -202,7 +202,9 @@ export class Game {
     const T = this.teacher;
     if (pid === T.pid) {
       if (T.bot) return;
-      if (m.type === 'in') { this.moveTo(T, m.x, m.y, T.spd * this.boost(T)); if (Number.isFinite(m.aim)) T.aim = m.aim; }
+      const stunned = this.now < this.stunUntil;
+      if (m.type === 'in') { if (stunned) { T.lastIn = this.now; return; } this.moveTo(T, m.x, m.y, T.spd * this.boost(T)); if (Number.isFinite(m.aim)) T.aim = m.aim; }
+      else if (stunned) return;
       else if (m.type === 'use') this.use(T, m.item, true);
       else if (m.type === 'flag') this.flag(m.num, true);
       else if (m.type === 'handin') this.finish('handin');
@@ -218,6 +220,7 @@ export class Game {
   boost(o) { return this.now < o.boostUntil ? DRINK_MUL : 1; }
   use(o, item, isT) {
     if (item === 'drink' && o.drink) { o.drink = false; o.boostUntil = this.now + DRINK_SECS; return true; }
+    if (item === 'stun' && !isT && o.stun && this.now >= this.stunUntil) { o.stun = false; this.stunUntil = this.now + STUN_SECS; return true; }
     if (item === 'smog' && !isT && o.smog && this.now >= this.smogUntil) { o.smog = false; this.smogUntil = this.now + SMOG_SECS; return true; }
     if (item === 'trap' && isT && o.traps > 0 && this.traps.length < 6 && trapSpotOk(this.L, o.x, o.y) && this.traps.every(t => hypot(t.x - o.x, t.y - o.y) > 0.8)) { o.traps--; this.traps.push({ x: o.x, y: o.y }); return true; }
     return false;
@@ -304,8 +307,8 @@ export class Game {
   tick(dt) {
     if (this.over) return;
     this.now += dt; this.timeLeft -= dt;
-    this.S.range = smogRange(this.baseRange, this.smogUntil - this.now);
-    if (this.teacher.bot) this.botTeacher(dt);
+    this.S.range = Math.min(smogRange(this.baseRange, this.smogUntil - this.now), stunRange(this.baseRange, this.stunUntil - this.now));
+    if (this.teacher.bot && !(this.now < this.stunUntil)) this.botTeacher(dt);
     for (const s of this.students) if (s.bot && !s.out) this.botCheater(s, dt);
     const S = this.S;
     for (const s of this.students) {
@@ -357,8 +360,9 @@ export class Game {
     }
     const o = { type: 'snap', t: r2(this.timeLeft), T: { x: r2(T.x), y: r2(T.y), aim: r2(T.aim) }, st };
     if (this.now < this.smogUntil) o.smog = r2(this.smogUntil - this.now);
+    if (this.now < this.stunUntil) o.stun = r2(this.stunUntil - this.now);
     const who = isT ? T : me;
-    if (who) { if (this.now < who.boostUntil) o.boost = r2(who.boostUntil - this.now); o.items = isT ? { drink: !!who.drink, trap: who.traps } : { drink: !!who.drink, smog: !!who.smog }; }
+    if (who) { if (this.now < who.boostUntil) o.boost = r2(who.boostUntil - this.now); o.items = isT ? { drink: !!who.drink, trap: who.traps } : { drink: !!who.drink, smog: !!who.smog, stun: !!who.stun }; }
     this.alarms = this.alarms.filter(a => this.now < a.until);
     if (isT) { o.traps = this.traps.map(t => [r2(t.x), r2(t.y)]); o.alarms = this.alarms.map(a => [r2(a.x), r2(a.y), r2(a.until - this.now)]); }
     else if (me) {

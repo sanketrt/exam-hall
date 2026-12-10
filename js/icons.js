@@ -29,6 +29,14 @@ export const ICONS = {
     <circle cx="13" cy="38" r="7.5" fill="#2b2f36"/><circle cx="35" cy="38" r="7.5" fill="#2b2f36"/>
     <circle cx="13" cy="38" r="5" fill="#5fb7ff"/><circle cx="35" cy="38" r="5" fill="#5fb7ff"/>
     <circle cx="11.5" cy="36.5" r="1.7" fill="#fff" opacity=".8"/><circle cx="33.5" cy="36.5" r="1.7" fill="#fff" opacity=".8"/>`),
+  stun: svg(`
+    <path d="M36 4l2 7 7-2-5 6 6 4-8 1 1 7-5-5-4 6" fill="#ffe36e" opacity=".95"/>
+    <rect x="10" y="16" width="20" height="28" rx="4" fill="#7d8590"/>
+    <rect x="10" y="16" width="20" height="5" rx="2" fill="#5b626c"/><rect x="10" y="39" width="20" height="5" rx="2" fill="#5b626c"/>
+    <g fill="#2b2f36"><circle cx="15" cy="26" r="1.8"/><circle cx="20" cy="26" r="1.8"/><circle cx="25" cy="26" r="1.8"/><circle cx="15" cy="32" r="1.8"/><circle cx="20" cy="32" r="1.8"/><circle cx="25" cy="32" r="1.8"/></g>
+    <rect x="14" y="11" width="10" height="6" rx="1.5" fill="#a3aab4"/>
+    <path d="M24 13h5l2 10" stroke="#a3aab4" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="12" cy="10" r="3.2" fill="none" stroke="#f0c94a" stroke-width="2"/>`),
   trap: '<span class="emo">🪤</span>',
 };
 export const icon = (id, cls = '') => { const s = document.createElement('span'); s.className = 'icw ' + cls; s.innerHTML = ICONS[id] || ''; return s; };

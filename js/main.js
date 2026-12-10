@@ -2,7 +2,7 @@ import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPE
 import * as net from './net.js';
 import { draw, toWorld } from './render.js';
 import { icon } from './icons.js';
-import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, TRAP_N, trapSpotOk, cleanLook, randomLook } from './looks.js';
+import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, trapSpotOk, cleanLook, randomLook } from './looks.js';
 import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have } from './profile.js';
 import { openShop, shopBack, openHistory, preview } from './shop.js';
 import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
@@ -211,7 +211,7 @@ function startView(m) {
   const L = makeLayout(m.rows, m.cols);
   app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, speed: m.you.speed || (m.role === 'teacher' ? TSPEED : SPEED), items: { ...m.items }, tlook: m.tlook, looks: new Map((m.looks || []).map(l => [l[0], l[3]])), deskItems: (m.looks || []).filter(l => l[3].desk !== 'none').map(l => [l[1], l[2], l[3].desk]), snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
-  setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); if (m.items?.drink) toast(`⚡ Energy drink ready: press ${touch ? 'its button' : 'F'}`, 'y'); if (m.items?.smog) toast(`💨 Smog grenade ready: press ${touch ? 'its button' : 'G'}`, 'y'); if (m.items?.trap) toast(`🪤 ${TRAP_N} traps ready: press ${touch ? 'its button' : 'T'} in an aisle to drop one`, 'y'); }, 600);
+  setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); if (m.items?.drink) toast(`⚡ Energy drink ready: press ${touch ? 'its button' : 'F'}`, 'y'); if (m.items?.smog) toast(`💨 Smog grenade ready: press ${touch ? 'its button' : 'G'}`, 'y'); if (m.items?.stun) toast(`💥 Stun grenade ready: press ${touch ? 'its button' : 'V'}`, 'y'); if (m.items?.trap) toast(`🪤 ${TRAP_N} traps ready: press ${touch ? 'its button' : 'T'} in an aisle to drop one`, 'y'); }, 600);
   v_items();
   keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; app.view.floats = []; $('#fxBar').replaceChildren(); $('#boostFx').style.opacity = 0; show('game');
   consume(m.used);
@@ -229,16 +229,17 @@ function startView(m) {
   clearTimeout(startView.t); startView.t = setTimeout(() => $('#intro').hidden = true, 7000);
 }
 $('#introBtn').onclick = () => $('#intro').hidden = true;
-const TOAST_ICON = { '🔭': 'binoculars', '🛼': 'skates', '⚡': 'drink', '💨': 'smog', '🪤': 'trap' };
+const TOAST_ICON = { '💥': 'stun', '🔭': 'binoculars', '🛼': 'skates', '⚡': 'drink', '💨': 'smog', '🪤': 'trap' };
 function toast(txt, cls = '') { const ic = Object.keys(TOAST_ICON).find(e => txt.startsWith(e)); const t = el('div', { className: 'toast ' + cls }); if (ic) { t.append(icon(TOAST_ICON[ic]), txt.slice(ic.length).trim()); } else t.textContent = txt; $('#toasts').append(t); setTimeout(() => t.remove(), 2300); }
 function onSnap(m) {
   const v = app.view, p = v.snap || {};
+  if (m.stun > 0 && !(p.stun > 0)) { v.stunFlash = 0; if (v.role === 'teacher') { toast('💥 Stunned! You can\'t see or move', 'r'); sfx('stunHit'); } else { toast('💥 Flashbang! The teacher is frozen: go!', 'g'); sfx('stun'); } }
   if (m.smog > 0 && !(p.smog > 0)) { toast(v.role === 'teacher' ? '💨 Smog! You can barely see for a few seconds' : '💨 Smog! The teacher is half blind: move now', v.role === 'teacher' ? 'r' : 'g'); sfx('smog'); }
   if (m.trapped > 0 && !(p.trapped > 0)) { toast('🪤 Trapped! Stuck for a moment, and the teacher heard it', 'r'); sfx('snap'); }
   if (v.role === 'teacher' && (m.alarms?.length || 0) > (p.alarms?.length || 0)) { toast('🪤 Snap! Someone stepped in a trap', 'g'); sfx('alarm'); }
   else if (v.role !== 'teacher' && !(m.trapped > 0) && (m.alarms?.length || 0) > (p.alarms?.length || 0)) toast('🪤 Someone got caught in a trap', 'y');
   if (m.items) {
-    for (const k of ['drink', 'smog']) if (v.items[k] && !m.items[k]) useItem(k);
+    for (const k of ['drink', 'smog', 'stun']) if (v.items[k] && !m.items[k]) useItem(k);
     if (JSON.stringify(m.items) !== JSON.stringify(v.items)) { v.items = { ...m.items }; v_items(); }
   }
   app.view.snap = m;
@@ -254,6 +255,7 @@ function frame(ts) {
   const teach = v.role === 'teacher', me = v.me, ox = me.x, oy = me.y;
   v.out = !teach && !!v.snap?.me?.out;
   if (v.out) { dx = dy = 0; me.x = v.seat.x; me.y = v.seat.y; if (copyLock) setLock(false); }
+  if (teach && v.snap?.stun > 0) dx = dy = 0;
   if (!teach && v.snap?.trapped > 0) { dx = dy = 0; const e = v.snap.st.find(e => e[0] === v.myNum); if (e) { me.x = e[1]; me.y = e[2]; } }
   if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, v.speed * (v.snap?.boost > 0 ? DRINK_MUL : 1), dt);
   if (!teach && v.seat) {
@@ -266,9 +268,9 @@ function frame(ts) {
   v.walking = Math.hypot(me.x - ox, me.y - oy) > 1e-4;
   audio(v, dt, teach);
   if (v.walking && copyLock) setLock(false);
-  if (teach && mouse && cam) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
+  if (teach && mouse && cam && !(v.snap?.stun > 0)) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
   if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has(' ') }); }
-  const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set(), vs = snap?.smog > 0 ? { ...v.S, range: smogRange(v.S.range, snap.smog) } : v.S;
+  const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set(), vs = snap?.smog > 0 || snap?.stun > 0 ? { ...v.S, range: Math.min(smogRange(v.S.range, snap.smog || 0), stunRange(v.S.range, snap.stun || 0)) } : v.S;
   effects(v, snap, dt, ts);
   if (snap) {
     for (const e of snap.st) {
@@ -295,7 +297,7 @@ function frame(ts) {
   if (v.danger === 2 && v.prevDanger !== 2) sfx('seen'); v.prevDanger = v.danger;
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, stunT: v.stunT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
   for (const f of v.floats) f.t += dt; v.floats = v.floats.filter(f => f.t < 1.4);
   hud(v);
 }
@@ -304,6 +306,7 @@ requestAnimationFrame(frame);
 // Game audio driven each frame: footsteps, the teacher's heels, pencil scratching, heartbeat.
 // Timed item effects: smog timeline (with a lingering fade), sprint trail, and draining timer chips.
 function effects(v, snap, dt, ts) {
+  if (snap?.stun > 0) v.stunT = STUN_SECS - snap.stun; else if (v.stunT != null) { v.stunT += dt; if (v.stunT > STUN_SECS + 0.8) v.stunT = null; }
   if (snap?.smog > 0) v.smogT = SMOG_SECS - snap.smog;
   else if (v.smogT != null) { v.smogT += dt; if (v.smogT > SMOG_SECS + SMOG_LINGER) v.smogT = null; }
   const boost = snap?.boost || 0;
@@ -317,6 +320,7 @@ function effects(v, snap, dt, ts) {
   const bf = $('#boostFx'); bf.style.opacity = boost > 0 ? Math.min(1, boost / 1.5) * (0.75 + 0.25 * Math.sin(ts / 90)) : 0;
   const chips = [];
   if (boost > 0) chips.push(['drink', 'Sprint', boost / DRINK_SECS, boost]);
+  if (snap?.stun > 0) chips.push(['stun', v.role === 'teacher' ? 'Stunned' : 'Teacher stunned', snap.stun / STUN_SECS, snap.stun]);
   if (snap?.smog > 0) chips.push(['smog', v.role === 'teacher' ? 'Smogged' : 'Smog', snap.smog / SMOG_SECS, snap.smog]);
   if (snap?.trapped > 0) chips.push(['trap', 'Stuck', snap.trapped / 2.5, snap.trapped]);
   const bar = $('#fxBar'), have = new Set(chips.map(c => c[0]));
@@ -407,6 +411,7 @@ addEventListener('keydown', e => {
   if (k === 'h' && !e.repeat && app.view?.role === 'cheater' && !$('#leaveHallBtn').hidden) handInLeave();
   if (k === 'f' && !e.repeat) useIt('drink');
   if (k === 'g' && !e.repeat) useIt('smog');
+  if (k === 'v' && !e.repeat) useIt('stun');
   if (k === 't' && !e.repeat) useIt('trap');
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
@@ -425,7 +430,7 @@ cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || down)
 cv.addEventListener('pointerdown', e => { down = { x: e.offsetX, y: e.offsetY, t: performance.now() }; mouse = { x: e.offsetX, y: e.offsetY }; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointerup', e => {
   if (down && app.view?.role === 'teacher' && Math.hypot(e.offsetX - down.x, e.offsetY - down.y) < 12) {
-    const s = pick(e.offsetX, e.offsetY); if (s) toHost({ type: 'flag', num: s.num });
+    const s = pick(e.offsetX, e.offsetY); if (s && app.view?.snap?.stun > 0) toast('You are stunned!', 'r'); else if (s) toHost({ type: 'flag', num: s.num });
   }
   down = null;
 });
@@ -453,6 +458,7 @@ function useIt(item) {
   const v = app.view;
   if (!v || !v.items[item] || (v.out && item !== 'smog')) return;
   if (item === 'smog' && v.snap?.smog > 0) { toast('Smog is already in the air', 'y'); return; }
+  if (item === 'stun' && v.snap?.stun > 0) { toast('The teacher is already stunned', 'y'); return; }
   if (item === 'trap') {
     const me = v.me;
     if (!trapSpotOk(v.L, me.x, me.y) || (v.snap?.traps || []).some(([x, y]) => Math.hypot(x - me.x, y - me.y) < 0.8)) { toast('Drop traps in an aisle, away from desks and other traps', 'y'); return; }
@@ -464,7 +470,7 @@ function useIt(item) {
 function v_items() {
   const v = app.view, bar = $('#itemBar'); bar.replaceChildren();
   if (!v) return;
-  for (const [id, key] of [['drink', 'F'], ['smog', 'G'], ['trap', 'T']]) if (v.items[id]) bar.append(el('button', { className: 'itemBtn', title: `${TOOLS[id].name} (${key})`, onclick: () => useIt(id) }, icon(id), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
+  for (const [id, key] of [['drink', 'F'], ['smog', 'G'], ['stun', 'V'], ['trap', 'T']]) if (v.items[id]) bar.append(el('button', { className: 'itemBtn', title: `${TOOLS[id].name} (${key})`, onclick: () => useIt(id) }, icon(id), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
 }
 function handInLeave() { if (confirm('Hand in your sheet and leave the hall? A stand-in will sit at your desk. You cannot come back in.')) { toHost({ type: 'leavehall' }); toast('Sheet handed in. You left the hall', 'g'); } }
 $('#leaveHallBtn').onclick = handInLeave;

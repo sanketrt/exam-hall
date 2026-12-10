@@ -538,3 +538,4 @@ body.touch[data-screen=game] #toasts{bottom:170px}
 @keyframes fxIn{from{opacity:0;transform:translateX(24px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes fxBlink{to{opacity:.55}}
 .touch .fxBar{bottom:auto;top:160px;right:84px}
+.fxChip.stun{border-color:rgba(255,236,140,.6)}.fxChip.stun u{background:linear-gradient(90deg,#fff,#ffe36e)}

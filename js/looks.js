@@ -5,6 +5,7 @@ export const TOOLS = {
   skates: { name: 'Skates', icon: '🛼', price: 30, role: 'any', desc: 'Move 30% faster for a whole exam, as a cheater or as the teacher.' },
   drink: { name: 'Energy drink', icon: '⚡', price: 15, role: 'any', desc: 'Drink it mid-exam for a 6-second sprint (+70% speed). Press F or tap its button.' },
   smog: { name: 'Smog grenade', icon: '💨', price: 40, role: 'cheater', desc: 'Throw it mid-exam: the teacher\'s torch shrinks to 1 desk for 5 seconds. Press G or tap its button.' },
+  stun: { name: 'Stun grenade', icon: '💥', price: 50, role: 'cheater', desc: 'A flashbang. Press V or tap its button: the teacher is frozen for 2.5 s, blinded at first, and can\'t note anyone until it wears off.' },
   trap: { name: 'Trap', icon: '🪤', price: 35, role: 'teacher', desc: '3 hidden traps for one exam. Press T or tap its button to drop one in an aisle. A cheater who walks over it is stuck for 2.5 s, and you get an alarm.' },
   binoculars: { name: 'Binoculars', icon: '🔭', price: 30, role: 'teacher', desc: 'Your torch reaches 2 desks further for a whole exam.' },
 };
@@ -14,6 +15,9 @@ export const trapSpotOk = (L, x, y) => L.seats.every(s => Math.hypot(s.x - x, s.
 // The torch grows back over the smog's last SMOG_RECOVER seconds instead of snapping back.
 export const SMOG_RECOVER = 1.2, SMOG_LINGER = 1.6;
 export const smogRange = (base, rem) => rem > 0 ? base - (base - Math.min(base, SMOG_RANGE)) * Math.min(1, rem / SMOG_RECOVER) : base;
+// Stun: teacher frozen for STUN_SECS; blind for STUN_BLIND, then sight returns linearly.
+export const STUN_SECS = 2.5, STUN_BLIND = 1;
+export const stunRange = (base, rem) => rem > 0 ? base * Math.max(0, Math.min(1, (STUN_SECS - rem - STUN_BLIND) / (STUN_SECS - STUN_BLIND))) : base;
 export const roleOk = (t, role) => TOOLS[t].role === 'any' || TOOLS[t].role === role;
 
 export const SLOTS = {
