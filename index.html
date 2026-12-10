@@ -6,14 +6,16 @@
 <title>Exam Hall</title>
 <meta name="description" content="A multiplayer hide-and-cheat exam game: one teacher, everyone else copying answers without getting caught.">
 <meta name="theme-color" content="#121418">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📝</text></svg>">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="stylesheet" href="style.css">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <header>
-  <span class="brand"><span class="logo">✎</span>Exam Hall</span>
-  <div class="hright"><a class="guideLink" href="guide.html" target="_blank" rel="noopener">How to play</a><span id="roomTag" class="pill" hidden></span><button id="leaveBtn" class="small" hidden>Leave</button></div>
+  <span class="brand"><img class="logo" src="img/logo.svg" alt="">Exam Hall</span>
+  <div class="hright"><a class="guideLink" href="guide.html" target="_blank" rel="noopener" title="How to play"><span class="gl">How to play</span><span class="gq">?</span></a><button id="coinPill" class="coins" title="Your coins: open the shop">🪙 <b id="coinN">0</b></button><div class="acct"><button id="acctBtn" class="small"></button><div id="acctMenu" class="menu" hidden></div></div><span id="roomTag" class="pill" hidden></span><button id="leaveBtn" class="small" hidden>Leave</button></div>
 </header>
 
 <section id="home" class="screen">
@@ -36,6 +38,8 @@
         </div>
       </div>
       <p id="homeMsg" class="msg"></p>
+      <div class="homeLinks"><button id="homeShop">🛍️ Shop &amp; looks</button><button id="homeHist">📜 History</button></div>
+      <p id="guestNote" class="muted small"></p>
     </div>
     <details class="card howto"><summary>How to play</summary><div class="howtoBody"></div></details>
   </div>
@@ -48,6 +52,7 @@
         <div class="cardHead"><h2>Players <span id="pCount" class="count"></span></h2><div id="share" class="share"></div></div>
         <div id="playerList"></div>
         <button id="addBot" class="ghost">+ Add a bot</button>
+        <div id="kit" class="kit"></div>
         <div class="lobbyFoot">
           <p id="lobbyNote" class="note"></p>
           <div class="row">
@@ -66,6 +71,7 @@
           <div class="rule"><div><b>Torch angle</b><small>how wide the teacher sees</small></div><div class="rrow"><input type="number" id="r_angle"><span class="u">°</span></div></div>
           <div class="rule"><div><b>Torch range</b><small>how far the teacher sees</small></div><div class="rrow"><input type="number" id="r_range"><span class="u">desks</span></div></div>
           <div class="rule"><div><b>Teacher needs</b><small>share of cheaters caught to win</small></div><div class="rrow"><input type="number" id="r_needPct"><span class="u">%</span></div></div>
+          <div class="rule"><div><b>Shop tools</b><small>allow skates &amp; binoculars</small></div><div class="rrow"><label class="chk"><input type="checkbox" id="r_tools"><span>allowed</span></label></div></div>
         </div>
       </div>
     </div>
@@ -98,9 +104,35 @@
   </div>
 </section>
 
+<section id="shop" class="screen">
+  <div class="wrap">
+    <div class="shopHead"><button id="shopBack">← Back</button><h2>Shop</h2><span class="coins big">🪙 <b id="shopCoins">0</b></span></div>
+    <div class="shopGrid">
+      <div class="card pvCard">
+        <canvas id="pv"></canvas>
+        <div id="pvTry" class="pvTry"></div>
+        <div id="pvTabs" class="seg"><button data-k="student">Student</button><button data-k="teacher">Teacher</button></div>
+        <p class="muted small">Your student look is seen only by other cheaters. To the teacher every student looks the same. Your teacher look is seen by everyone.</p>
+      </div>
+      <div class="card">
+        <div id="shopTabs" class="seg wide"><button data-t="student">🎒 Student look</button><button data-t="teacher">🔦 Teacher look</button><button data-t="tools">🧰 Tools</button></div>
+        <div id="shopBody"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="history" class="screen">
+  <div class="wrap narrow">
+    <div class="shopHead"><button id="histBack">← Back</button><h2>Your exams</h2><span id="histWho" class="muted"></span></div>
+    <div id="hStats" class="tiles"></div>
+    <div id="hList" class="card hlist"></div>
+  </div>
+</section>
+
 <section id="results" class="screen">
   <div class="wrap narrow">
-    <div id="resBanner" class="banner"><div id="resHead"></div><div id="resSub"></div></div>
+    <div id="resBanner" class="banner"><div id="resHead"></div><div id="resSub"></div><div id="resCoins" class="resCoins" hidden></div></div>
     <div class="card">
       <div id="resSummary" class="rsum"></div>
       <div id="resList"></div>

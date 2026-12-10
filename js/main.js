@@ -1,6 +1,9 @@
 import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPEED, CELL, angDiff } from './sim.js';
 import * as net from './net.js';
 import { draw, toWorld } from './render.js';
+import { TOOLS, SKATE_MUL, BINO_RANGE, cleanLook, randomLook } from './looks.js';
+import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, recordGame, setUse } from './profile.js';
+import { openShop, shopBack, openHistory } from './shop.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
@@ -38,7 +41,10 @@ function lobbyMsg(reset) {
 function broadcastLobby(reset) { const m = lobbyMsg(reset); for (const p of H.players) if (!p.bot) sendTo(p.pid, m); }
 function hostMsg(pid, m) {
   if (!m || typeof m !== 'object') return;
-  if (m.type === 'noteach') {
+  if (m.type === 'kit') {
+    const p = pl(pid); if (!p) return;
+    Object.assign(p, cleanKit(m)); broadcastLobby();
+  } else if (m.type === 'noteach') {
     const p = pl(pid); if (!p || H.state !== 'lobby') return;
     p.noTeach = !p.noTeach;
     if (p.noTeach && H.teacher === pid) { H.teacher = null; fixTeacher(); }
@@ -55,7 +61,7 @@ async function createRoom() {
         if (d?.type === 'hello' && !conn.pid) {
           if (H.players.length >= 40) { conn.send({ type: 'full' }); return; }
           const pid = 'p' + H.nextPid++; conn.pid = pid; H.conns.set(pid, conn);
-          H.players.push({ pid, name: cleanName(d.name) }); fixTeacher();
+          H.players.push({ pid, name: cleanName(d.name), ...cleanKit(d) }); fixTeacher();
           conn.send({ type: 'welcome', pid }); broadcastLobby();
         } else if (conn.pid) hostMsg(conn.pid, d);
       },
@@ -67,7 +73,7 @@ async function createRoom() {
       },
     });
     Object.assign(app, { code, peer, isHost: true, pid: 'h' });
-    H.players = [{ pid: 'h', name }]; fixTeacher();
+    H.players = [{ pid: 'h', name, ...cleanKit(kit()) }]; fixTeacher();
     history.replaceState(null, '', '?room=' + code);
     setRoomTag(code);
     broadcastLobby(true);
@@ -75,7 +81,7 @@ async function createRoom() {
 }
 function startGame() {
   if (H.players.length < 2) return;
-  const ps = H.players.map(p => ({ pid: p.pid, name: p.name, bot: !!p.bot }));
+  const ps = H.players.map(p => ({ pid: p.pid, name: p.name, bot: !!p.bot, looks: p.looks, tools: p.tools }));
   const g = H.game = new Game(ps, H.teacher, H.S);
   H.state = 'game'; H.inGame = new Set(ps.filter(p => !p.bot).map(p => p.pid));
   for (const pid of H.inGame) sendTo(pid, g.startInfo(pid));
@@ -103,7 +109,7 @@ function clientMsg(m) {
     case 'full': homeMsg('That room is full.', true); break;
     case 'lobby':
       app.lobby = m;
-      if (m.reset || app.screen === 'home' || app.screen === 'lobby') { app.view = null; show('lobby'); renderLobby(); }
+      if (m.reset || app.screen === 'home' || app.screen === 'lobby') { app.view = null; show('lobby'); renderLobby(); setTimeout(syncKit); }
       break;
     case 'start': startView(m); break;
     case 'snap': if (app.view) onSnap(m); break;
@@ -122,7 +128,7 @@ async function joinRoom(code) {
     });
     Object.assign(app, { conn, peer, code, isHost: false });
     setRoomTag(code);
-    conn.send({ type: 'hello', name: cleanName($('#nameIn').value) });
+    conn.send({ type: 'hello', name: cleanName($('#nameIn').value), ...kit() });
   } catch (e) { homeMsg(e.message || String(e), true); }
 }
 
@@ -163,6 +169,8 @@ function renderLobby() {
   $('#rulesWho').textContent = host ? 'you set these' : 'the host sets these';
   const S = m.S, auto = $('#r_auto');
   auto.checked = S.auto; auto.disabled = !host;
+  $('#r_tools').checked = S.tools; $('#r_tools').disabled = !host;
+  renderKit(S);
   for (const k of RULES) {
     const i = $('#r_' + k);
     const v = (k === 'rows' || k === 'cols') && S.auto ? m.size[k] : S[k];
@@ -172,15 +180,16 @@ function renderLobby() {
   setNeedTxt(S.needPct);
 }
 function readRules() {
-  const S = { auto: $('#r_auto').checked };
+  const S = { auto: $('#r_auto').checked, tools: $('#r_tools').checked };
   for (const k of RULES) S[k] = $('#r_' + k).value;
   H.S = sanitize(S); broadcastLobby();
 }
 $('#r_auto').addEventListener('change', readRules);
+$('#r_tools').addEventListener('change', readRules);
 for (const k of RULES) { $('#r_' + k).addEventListener('change', readRules); }
 $('#addBot').onclick = () => {
   const used = new Set(H.players.map(p => p.name)), nm = BOT_NAMES.find(n => !used.has('Bot ' + n)) || BOT_NAMES[0] + H.nextPid;
-  H.players.push({ pid: 'b' + H.nextPid++, name: 'Bot ' + nm, bot: true }); fixTeacher(); broadcastLobby();
+  H.players.push({ pid: 'b' + H.nextPid++, name: 'Bot ' + nm, bot: true, looks: { student: randomLook('student'), teacher: randomLook('teacher') }, tools: {} }); fixTeacher(); broadcastLobby();
 };
 $('#noTeachBtn').onclick = () => toHost({ type: 'noteach' });
 $('#startBtn').onclick = () => app.isHost && startGame();
@@ -191,9 +200,11 @@ const keys = new Set(), joy = { x: 0, y: 0 };
 let copyHeld = false, copyLock = false, mouse = null, cam = null, lastRender = [];
 function startView(m) {
   const L = makeLayout(m.rows, m.cols);
-  app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
+  app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, speed: m.you.speed || SPEED, tlook: m.tlook, looks: new Map((m.looks || []).map(l => [l[0], l[3]])), deskItems: (m.looks || []).filter(l => l[3].desk !== 'none').map(l => [l[1], l[2], l[3].desk]), snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
+  setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); }, 600);
   keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
+  consume(m.used);
   const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
   $('#introRole').textContent = T ? 'You are the' : 'You are a';
   $('#introRole').style.color = T ? 'var(--grn)' : 'var(--yel)';
@@ -218,7 +229,7 @@ function frame(ts) {
   const teach = v.role === 'teacher', me = v.me, ox = me.x, oy = me.y;
   v.out = !teach && !!v.snap?.me?.out;
   if (v.out) { dx = dy = 0; me.x = v.seat.x; me.y = v.seat.y; if (copyLock) setLock(false); }
-  if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, teach ? TSPEED : SPEED, dt);
+  if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, teach ? TSPEED : v.speed, dt);
   if (!teach && v.seat) {
     const sx = v.seat.x - me.x, sy = v.seat.y - me.y, sd = Math.hypot(sx, sy), im = Math.hypot(dx, dy);
     if (sd > 0.002 && sd < 0.9 && (im < 0.05 || (dx * sx + dy * sy) / (im * sd) > 0.7)) {
@@ -239,7 +250,7 @@ function frame(ts) {
       d.x += (x - d.x) * k; d.y += (y - d.y) * k; d.face = lerpA(d.face, face, k);
       const mine = num === v.myNum;
       if (teach && !sees(me, d.x, d.y, v.S, 1, 0.3)) continue;
-      students.push({ num, x: mine ? me.x : d.x, y: mine ? me.y : d.y, face: d.face, walking: mine ? v.walking : !!(bits & 1), copying: !!(bits & 2), writing: !!(bits & 4), topper: !!(bits & 8), flagged: !!(bits & 16), name, known, out: !!out, me: mine });
+      students.push({ num, x: mine ? me.x : d.x, y: mine ? me.y : d.y, face: d.face, walking: mine ? v.walking : !!(bits & 1), copying: !!(bits & 2), writing: !!(bits & 4), topper: !!(bits & 8), flagged: !!(bits & 16), name, known, out: !!out, me: mine, look: v.looks.get(num) });
     }
     for (const n of v.disp.keys()) if (!seen.has(n)) v.disp.delete(n);
     if (!teach) { const t = v.teacher; t.x += (snap.T.x - t.x) * k; t.y += (snap.T.y - t.y) * k; t.aim = lerpA(t.aim, snap.T.aim, k); }
@@ -255,7 +266,7 @@ function frame(ts) {
   }
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out }, ts / 1000);
   hud(v);
 }
 requestAnimationFrame(frame);
@@ -416,8 +427,66 @@ function showResults(r) {
   });
   $('#backBtn').style.display = app.isHost ? '' : 'none';
   $('#resWait').style.display = app.isHost ? 'none' : '';
+  const rc = $('#resCoins'); rc.hidden = true;
+  recordGame(r, app.pid, { room: app.code || '' }).then(rw => { if (rw) { rc.textContent = `+${rw.coins} 🪙 coins`; rc.hidden = false; } });
   show('results');
 }
+
+/* ---------------- profile, shop, account ---------------- */
+function cleanKit(m) {
+  const t = m?.tools || {};
+  return { looks: { student: cleanLook('student', m?.looks?.student), teacher: cleanLook('teacher', m?.looks?.teacher) }, tools: { skates: !!t.skates, binoculars: !!t.binoculars } };
+}
+function renderKit(S) {
+  const k = $('#kit'); k.replaceChildren();
+  const row = el('div', { className: 'kitRow' }, el('span', { className: 'kitLabel', textContent: 'Your kit' }));
+  for (const [id, t] of Object.entries(TOOLS)) {
+    const n = P.data.inv[id], on = P.data.use[id] && n > 0;
+    row.append(el('label', { className: 'kitTool' + (on && S.tools ? ' on' : '') + (!n || !S.tools ? ' off' : ''), title: t.desc },
+      el('input', { type: 'checkbox', checked: on, disabled: !n || !S.tools, onchange: e => setUse(id, e.target.checked) }),
+      `${t.icon} ${t.name} ×${n}`));
+  }
+  row.append(el('button', { className: 'small', textContent: '🛍️ Shop & looks', onclick: () => { show('shop'); openShop('lobby'); } }));
+  k.append(row);
+  if (!S.tools) k.append(el('div', { className: 'muted small', textContent: 'The host switched shop tools off for this room.' }));
+}
+let lastKit = '';
+// Tell the host about changed looks/tools, only while sitting in the lobby (never mid-game: a lobby broadcast would reset the view).
+function syncKit() {
+  if (app.screen !== 'lobby' || app.view || !app.lobby || !(app.isHost || app.conn)) return;
+  const k = JSON.stringify(kit());
+  if (k !== lastKit) { lastKit = k; toHost({ type: 'kit', ...kit() }); }
+}
+onChange(() => {
+  $('#coinN').textContent = P.data.coins;
+  const a = $('#acctBtn');
+  a.hidden = !configured;
+  if (configured) { a.replaceChildren(); if (P.user) { if (P.user.photoURL) a.append(el('img', { src: P.user.photoURL, alt: '', referrerPolicy: 'no-referrer' })); a.append((P.user.displayName || 'Account').split(' ')[0]); } else a.append(P.ready ? 'Sign in' : '…'); }
+  $('#guestNote').textContent = P.user ? `Signed in as ${P.user.displayName || P.user.email}. Coins and history are saved to your account.` : configured ? 'Playing as a guest: coins and history are saved on this device. Sign in with Google to keep them everywhere.' : 'Coins, looks and history are saved on this device.';
+  if (P.user && !$('#nameIn').value.trim()) $('#nameIn').value = (P.user.displayName || '').split(' ')[0].slice(0, 16);
+  syncKit();
+  if (app.screen === 'lobby' && app.lobby) renderKit(app.lobby.S);
+});
+$('#coinPill').onclick = () => { if (app.screen === 'game') return; const from = app.screen; show('shop'); openShop(from === 'shop' ? 'home' : from, 'tools'); };
+$('#homeShop').onclick = () => { show('shop'); openShop('home'); };
+$('#homeHist').onclick = () => { histFrom = 'home'; show('history'); openHistory(); };
+$('#shopBack').onclick = () => { const b = shopBack(); show(b === 'lobby' && app.lobby ? 'lobby' : b === 'results' ? 'results' : 'home'); if (app.screen === 'lobby') renderLobby(); };
+$('#histBack').onclick = () => show(histFrom === 'lobby' && app.lobby ? 'lobby' : histFrom === 'results' ? 'results' : 'home');
+let histFrom = 'home';
+function menuItem(txt, fn) { return el('button', { textContent: txt, onclick: () => { $('#acctMenu').hidden = true; fn(); } }); }
+$('#acctBtn').onclick = async e => {
+  e.stopPropagation();
+  if (!P.user) { try { await signIn(); } catch (err) { if (err?.code !== 'auth/popup-closed-by-user') alert('Sign-in failed: ' + (err?.message || err)); } return; }
+  const m = $('#acctMenu'); m.replaceChildren(
+    el('div', { className: 'menuHead', textContent: P.user.email || P.user.displayName }),
+    menuItem('📜 History & stats', () => { if (app.screen === 'game') return; histFrom = app.screen; show('history'); openHistory(); }),
+    menuItem('🛍️ Shop & looks', () => { if (app.screen === 'game') return; const f = app.screen; show('shop'); openShop(f); }),
+    menuItem('Sign out', () => signOutUser()));
+  m.hidden = !m.hidden;
+};
+document.addEventListener('click', () => $('#acctMenu').hidden = true);
+$('#histWho').textContent = '';
+initAuth();
 
 /* ---------------- home ---------------- */
 $('#nameIn').value = localStorage.getItem('examhall-name') || '';

@@ -1,5 +1,6 @@
+import { cleanLook, SKATE_MUL, BINO_RANGE } from './looks.js';
 export const CELL = 2, FRONT = 3, R = 0.28, SPEED = 3, TSPEED = 3.2, COPY_DIST = 2.2, BOARD = 0.35;
-export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 5, examMin: 5, angle: 70, range: 4, needPct: 60 };
+export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 5, examMin: 5, angle: 70, range: 4, needPct: 60, tools: true };
 export const LIMITS = { rows: [2, 12], cols: [2, 12], questions: [1, 20], copySecs: [1, 120], examMin: [1, 30], angle: [10, 180], range: [1, 20], needPct: [1, 100] };
 const { PI, hypot, atan2, sin, cos, min, max, floor, ceil, abs, sqrt } = Math;
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -9,7 +10,7 @@ const r2 = v => Math.round(v * 100) / 100;
 export function sanitize(S) {
   const o = { ...DEFAULTS, ...S };
   for (const k in LIMITS) { const v = Math.round(Number(o[k])); o[k] = Number.isFinite(v) ? clamp(v, ...LIMITS[k]) : DEFAULTS[k]; }
-  o.auto = !!o.auto;
+  o.auto = !!o.auto; o.tools = o.tools !== false;
   return o;
 }
 
@@ -144,21 +145,26 @@ export class Game {
       const seat = this.L.seats[si];
       return { i: k, num: pool[k], seat, x: seat.x, y: seat.y, face: -PI / 2, topper: false, pid: null, name: '', bot: false, known: new Set(), copy: null, prog: null, walking: false, lastMove: -9, lastIn: null, mvx: 0, mvy: 0, writing: 0, flagged: false, inp: { copy: false }, ai: null };
     });
-    cheaters.forEach((p, k) => { const s = this.students[k]; s.pid = p.pid; s.name = p.name; s.bot = !!p.bot; if (s.bot) s.ai = newCheaterAI(rnd); });
+    cheaters.forEach((p, k) => { const s = this.students[k]; s.pid = p.pid; s.name = p.name; s.bot = !!p.bot; if (s.bot) s.ai = newCheaterAI(rnd); s.look = cleanLook('student', p.looks?.student); s.skates = this.S.tools && !!p.tools?.skates; });
+    for (const s of this.students) s.spd = SPEED * (s.skates ? SKATE_MUL : 1);
     this.students[cheaters.length].topper = true;
     const taken = new Set(players.map(p => p.name)), names = shuffle(NPC_NAMES.filter(n => !taken.has(n)), rnd);
     this.students.forEach((s, k) => { if (!s.pid) s.name = names[k % names.length]; });
     shuffle(this.students, rnd).forEach((s, i) => s.i = i);
     this.byPid = new Map(this.students.filter(s => s.pid).map(s => [s.pid, s]));
     this.byNum = new Map(this.students.map(s => [s.num, s]));
-    this.teacher = { pid: teacherPid, name: tp.name, bot: !!tp.bot, x: this.L.W / 2, y: 1.9, aim: PI / 2, lastIn: null, lastMove: -9, ai: tp.bot ? newTeacherAI(rnd) : null };
+    this.bino = this.S.tools && !!tp.tools?.binoculars;
+    if (this.bino) this.S.range += BINO_RANGE;
+    this.teacher = { pid: teacherPid, name: tp.name, bot: !!tp.bot, look: cleanLook('teacher', tp.looks?.teacher), x: this.L.W / 2, y: 1.9, aim: PI / 2, lastIn: null, lastMove: -9, ai: tp.bot ? newTeacherAI(rnd) : null };
     this.cap = cheaters.length; this.need = max(1, ceil(this.S.needPct / 100 * this.cap));
     this.flags = []; this.timeLeft = this.S.examMin * 60; this.now = 0; this.over = false; this.result = null;
   }
   startInfo(pid) {
     const T = this.teacher, s = this.byPid.get(pid), base = { type: 'start', rows: this.L.rows, cols: this.L.cols, S: this.S, teacherName: T.name, cap: this.cap, need: this.need };
-    if (pid === T.pid) return { ...base, role: 'teacher', you: { x: T.x, y: T.y, aim: T.aim } };
-    return { ...base, role: 'cheater', you: { x: s.x, y: s.y, num: s.num, seat: s.seat } };
+    base.tlook = T.look; base.bino = this.bino;
+    if (pid === T.pid) return { ...base, role: 'teacher', used: { binoculars: this.bino }, you: { x: T.x, y: T.y, aim: T.aim } };
+    base.looks = this.students.filter(o => o.pid).map(o => [o.num, o.seat.x, o.seat.y, o.look]);
+    return { ...base, role: 'cheater', used: { skates: !!s.skates }, you: { x: s.x, y: s.y, num: s.num, seat: s.seat, speed: s.spd } };
   }
   knows(s, q) { return s.topper || s.known.has(q); }
   lacks(s, src) { for (let q = 0; q < this.S.questions; q++) if (!s.known.has(q) && this.knows(src, q)) return q; return -1; }
@@ -203,7 +209,7 @@ export class Game {
     if (!s || s.bot || s.out) return;
     if (m.type === 'leavehall') { this.leaveHall(s); return; }
     if (m.type !== 'in') return;
-    this.moveTo(s, m.x, m.y, SPEED); s.inp.copy = !!m.copy;
+    this.moveTo(s, m.x, m.y, s.spd); s.inp.copy = !!m.copy;
   }
   leaveHall(s) {
     if (s.out || s.known.size < this.S.questions || hypot(s.x - s.seat.x, s.y - s.seat.y) > 0.5) return false;
@@ -254,7 +260,7 @@ export class Game {
       ai.path = this.grid.path(s.x, s.y, goalFn) || [];
       if (tail) ai.path.push(tail);
     }
-    this.follow(s, ai.path, SPEED * ai.spd, dt);
+    this.follow(s, ai.path, s.spd * ai.spd, dt);
   }
   botTeacher(dt) {
     const T = this.teacher, ai = T.ai, L = this.L, S = this.S, rnd = this.rnd;

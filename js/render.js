@@ -1,4 +1,5 @@
 import { CELL, BOARD } from './sim.js';
+import { bodyColor, drawHead, drawBody, drawDesk } from './looks.js';
 const { PI, cos, sin, max, min } = Math;
 let dark = null;
 
@@ -21,18 +22,21 @@ function cone(ctx, T, S, rad, w = 1) {
   ctx.beginPath(); ctx.moveTo(T.x, T.y); ctx.arc(T.x, T.y, rad, T.aim - h, T.aim + h); ctx.closePath();
 }
 
-function person(ctx, s, time, me) {
+export function person(ctx, s, time, me) {
+  const kind = s.teacher ? 'teacher' : 'student';
   const bob = s.walking ? sin(time * 14 + s.num) * 0.03 : 0;
   ctx.save(); ctx.translate(s.x, s.y + bob);
   if (me) { ctx.beginPath(); ctx.arc(0, 0, 0.42, 0, 2 * PI); ctx.strokeStyle = typeof me === 'string' ? me : '#fff'; ctx.lineWidth = typeof me === 'string' ? 0.09 : 0.06; ctx.stroke(); }
   if (s.flagged) { ctx.beginPath(); ctx.arc(0, 0, 0.46, 0, 2 * PI); ctx.strokeStyle = '#ff5468'; ctx.lineWidth = 0.08; ctx.stroke(); }
-  ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, 2 * PI); ctx.fillStyle = s.topper ? '#e9c443' : s.teacher ? '#2f9e5b' : '#4f72c9'; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, 2 * PI); ctx.fillStyle = s.topper ? '#e9c443' : bodyColor(kind, s.look) || (s.teacher ? '#2f9e5b' : '#4f72c9'); ctx.fill();
   ctx.lineWidth = 0.03; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+  drawBody(ctx, kind, s.look, s.face);
   const f = s.face, hx = cos(f) * 0.06, hy = sin(f) * 0.06;
   ctx.beginPath(); ctx.arc(hx, hy, 0.18, 0, 2 * PI); ctx.fillStyle = '#3a2a20'; ctx.fill();
   const fx = hx + cos(f) * 0.07, fy = hy + sin(f) * 0.07;
   ctx.beginPath(); ctx.arc(fx, fy, 0.12, 0, 2 * PI); ctx.fillStyle = '#e8b98f'; ctx.fill();
   for (const e of [-0.6, 0.6]) { ctx.beginPath(); ctx.arc(fx + cos(f + e) * 0.07, fy + sin(f + e) * 0.07, 0.022, 0, 2 * PI); ctx.fillStyle = '#222'; ctx.fill(); }
+  drawHead(ctx, kind, s.look, f, hx, hy);
   if (s.writing || s.copying) {
     const w = sin(time * 18 + s.num) * 0.05;
     ctx.save(); ctx.translate(0.2 + w, -0.28); ctx.rotate(0.6);
@@ -65,12 +69,13 @@ export function draw(canvas, v, time) {
     ctx.restore();
   }
   const ring = v.danger === 2 ? `rgba(255,77,94,${0.7 + 0.3 * sin(time * 12)})` : v.danger === 1 ? '#ffb347' : true;
+  for (const [x, y, item] of v.deskItems || []) drawDesk(ctx, item, x, y);
   for (const s of v.students) person(ctx, s, time, s.me && !v.out && ring);
   if (v.copyFrac > 0) {
     const me = v.students.find(s => s.me);
     if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, 0.55, -PI / 2, -PI / 2 + 2 * PI * min(1, v.copyFrac)); ctx.strokeStyle = '#f0c94a'; ctx.lineWidth = 0.1; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt'; }
   }
-  person(ctx, { x: T.x, y: T.y, face: T.aim, teacher: true, num: 0 }, time, teach);
+  person(ctx, { x: T.x, y: T.y, face: T.aim, teacher: true, num: 0, look: v.tlook }, time, teach);
   if (teach) {
     if (!dark) dark = document.createElement('canvas');
     if (dark.width !== canvas.width || dark.height !== canvas.height) { dark.width = canvas.width; dark.height = canvas.height; }

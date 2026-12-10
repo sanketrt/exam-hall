@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Each signed-in player can read and write only their own profile and game history.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /games/{gid} {
+        allow read, create: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}

@@ -5,3 +5,8 @@ A browser multiplayer game: one teacher, everyone else a cheater hidden among NP
 No server: the host's browser runs the game and others join peer-to-peer (PeerJS/WebRTC) with a room code.
 
 Run locally: `python3 -m http.server` in this folder, then open http://localhost:8000.
+
+## Coins, shop and accounts
+
+Players earn coins after each exam and spend them in the shop on looks (only other cheaters see a student's look; the teacher sees everyone alike) and one-game tools: skates for cheaters, binoculars for the teacher. The host can switch tools off in the rules.
+Guests keep everything in the browser. To enable Google sign-in and cloud saves, follow [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
