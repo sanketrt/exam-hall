@@ -7,6 +7,7 @@ import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, u
 import { openShop, shopBack, openHistory, preview } from './shop.js';
 import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
 import { startDemo, stopDemo } from './attract.js';
+import { ACTIONS, bindings, bind, actionFor, resetKeys, isDefault, codeLabel, keyLabel, moveLabel } from './keys.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
@@ -211,19 +212,19 @@ function startView(m) {
   const L = makeLayout(m.rows, m.cols);
   app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, speed: m.you.speed || (m.role === 'teacher' ? TSPEED : SPEED), items: { ...m.items }, tlook: m.tlook, looks: new Map((m.looks || []).map(l => [l[0], l[3]])), deskItems: (m.looks || []).filter(l => l[3].desk !== 'none').map(l => [l[1], l[2], l[3].desk]), snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
-  setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); if (m.items?.drink) toast(`⚡ Energy drink ready: press ${touch ? 'its button' : 'F'}`, 'y'); if (m.items?.smog) toast(`💨 Smog grenade ready: press ${touch ? 'its button' : 'G'}`, 'y'); if (m.items?.stun) toast(`💥 Stun grenade ready: press ${touch ? 'its button' : 'V'}`, 'y'); if (m.items?.trap) toast(`🪤 ${TRAP_N} traps ready: press ${touch ? 'its button' : 'T'} in an aisle to drop one`, 'y'); }, 600);
+  setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your vision reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their vision reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); if (m.items?.drink) toast(`⚡ Energy drink ready: press ${touch ? 'its button' : keyLabel('drink')}`, 'y'); if (m.items?.smog) toast(`💨 Smog grenade ready: press ${touch ? 'its button' : keyLabel('smog')}`, 'y'); if (m.items?.stun) toast(`💥 Stun grenade ready: press ${touch ? 'its button' : keyLabel('stun')}`, 'y'); if (m.items?.trap) toast(`🪤 ${TRAP_N} traps ready: press ${touch ? 'its button' : keyLabel('trap')} in an aisle to drop one`, 'y'); }, 600);
   v_items();
   keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; app.view.floats = []; $('#fxBar').replaceChildren(); $('#boostFx').style.opacity = 0; show('game');
   consume(m.used);
-  const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
+  const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : moveLabel();
   $('#introRole').textContent = T ? 'You are the' : 'You are a';
   $('#introRole').style.color = T ? 'var(--grn)' : 'var(--yel)';
   $('#introSub').textContent = T ? 'Teacher' : `Cheater · #${m.you.num}`;
   requestAnimationFrame(() => preview($('#introAv'), T ? 'teacher' : 'student', T ? m.tlook : app.view.looks.get(m.you.num), {}));
   sfx('bell'); startAmbience(); app.view.used = m.used || {};
   if (m.bino) setTimeout(() => sfx('zoom'), 700);
-  const tips = T ? [`Walk with ${ctrl}; ${touch ? 'drag on the room' : 'aim with the mouse'} to point your torch.`, 'NPCs never move. Anyone walking, or copying with their head turned, is a cheater.', `${touch ? 'Tap' : 'Click'} a student to note their ID. You can list ${m.cap} and need ${m.need} right.`]
-    : [`Your seat is marked. Walk with ${ctrl}.`, `Stand next to the yellow topper (or a cheater with answers) and ${touch ? 'hold Copy, or tap it to keep copying' : 'hold Space, or press E to keep copying hands-free'}.`, 'Stay out of the green torch, and be back in your seat at the bell.'];
+  const tips = T ? [`Walk with ${ctrl}; ${touch ? 'drag on the room' : 'aim with the mouse'} to aim your vision.`, 'NPCs never move. Anyone walking, or copying with their head turned, is a cheater.', `${touch ? 'Tap' : 'Click'} a student to note their ID. You can list ${m.cap} and need ${m.need} right.`]
+    : [`Your seat is marked. Walk with ${ctrl}.`, `Stand next to the yellow topper (or a cheater with answers) and ${touch ? 'hold Copy, or tap it to keep copying' : `hold ${keyLabel('copy')}, or press ${keyLabel('lock')} to keep copying hands-free`}.`, 'Stay out of the teacher\'s green vision cone, and be back in your seat at the bell.'];
   $('#introTips').replaceChildren(...tips.map(t => el('li', { textContent: t })));
   $('#intro').hidden = false;
   clearTimeout(startView.t); startView.t = setTimeout(() => $('#intro').hidden = true, 7000);
@@ -235,7 +236,7 @@ function onSnap(m) {
   const v = app.view, p = v.snap || {};
   if (m.stun > 0 && !(p.stun > 0)) { v.stunFlash = 0; if (v.role === 'teacher') { toast('💥 Stunned! You can\'t see or move', 'r'); sfx('stunHit'); } else { toast('💥 Flashbang! The teacher is frozen: go!', 'g'); sfx('stun'); } }
   if (m.smog > 0 && !(p.smog > 0)) { toast(v.role === 'teacher' ? '💨 Smog! You can barely see for a few seconds' : '💨 Smog! The teacher is half blind: move now', v.role === 'teacher' ? 'r' : 'g'); sfx('smog'); }
-  if (m.trapped > 0 && !(p.trapped > 0)) { toast('🪤 Trapped! Stuck for a moment, and the teacher heard it', 'r'); sfx('snap'); }
+  if (m.trapped > 0 && !(p.trapped > 0)) { toast('🪤 Trapped! Stuck for a moment, and the teacher heard it', 'r'); sfx('snap'); buzz(120); }
   if (v.role === 'teacher' && (m.alarms?.length || 0) > (p.alarms?.length || 0)) { toast('🪤 Snap! Someone stepped in a trap', 'g'); sfx('alarm'); }
   else if (v.role !== 'teacher' && !(m.trapped > 0) && (m.alarms?.length || 0) > (p.alarms?.length || 0)) toast('🪤 Someone got caught in a trap', 'y');
   if (m.items) {
@@ -250,8 +251,8 @@ function frame(ts) {
   const v = app.view;
   if (!v || app.screen !== 'game') { frame.last = ts; return; }
   const dt = Math.min(0.1, (ts - (frame.last || ts)) / 1000); frame.last = ts;
-  let dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joy.x;
-  let dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0) + joy.y;
+  let dx = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0) + joy.x;
+  let dy = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0) + joy.y;
   const teach = v.role === 'teacher', me = v.me, ox = me.x, oy = me.y;
   v.out = !teach && !!v.snap?.me?.out;
   if (v.out) { dx = dy = 0; me.x = v.seat.x; me.y = v.seat.y; if (copyLock) setLock(false); }
@@ -269,7 +270,7 @@ function frame(ts) {
   audio(v, dt, teach);
   if (v.walking && copyLock) setLock(false);
   if (teach && mouse && cam && !(v.snap?.stun > 0)) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
-  if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has(' ') }); }
+  if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has('copy') }); }
   const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set(), vs = snap?.smog > 0 || snap?.stun > 0 ? { ...v.S, range: Math.min(smogRange(v.S.range, snap.smog || 0), stunRange(v.S.range, snap.stun || 0)) } : v.S;
   effects(v, snap, dt, ts);
   if (snap) {
@@ -291,10 +292,10 @@ function frame(ts) {
     const T = v.teacher, d = Math.hypot(T.x - me.x, T.y - me.y);
     v.danger = sees(T, me.x, me.y, vs) ? 2 : sees(T, me.x, me.y, vs, 25, CELL) || d < 3 ? 1 : 0;
     const sm = snap.me;
-    if (sm.src == null && sm.near != null && sm.known < v.S.questions) v.prompt = touch ? 'Copy' : 'Space / E';
+    if (sm.src == null && sm.near != null && sm.known < v.S.questions) v.prompt = touch ? 'Copy' : `${keyLabel('copy')} / ${keyLabel('lock')}`;
     cb.classList.toggle('ready', !!v.prompt || sm.src != null);
   }
-  if (v.danger === 2 && v.prevDanger !== 2) sfx('seen'); v.prevDanger = v.danger;
+  if (v.danger === 2 && v.prevDanger !== 2) { sfx('seen'); buzz([70, 50, 70]); } v.prevDanger = v.danger;
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
   cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, stunT: v.stunT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
@@ -379,7 +380,7 @@ function hud(v) {
       return;
     }
     if (me.known > v.prevKnown) toast(me.known >= Q ? (seated ? 'All answers copied! Hand in & leave, or stay put' : 'All answers copied! Back to your seat') : `Copied answer ${me.known}/${Q}`, me.known >= Q ? 'g' : 'y');
-    if (me.known > v.prevKnown) { sfx(me.known >= Q ? 'done' : 'copy'); const mm = lastRender.find(s => s.me); if (mm) v.floats.push({ x: mm.x, y: mm.y, t: 0, txt: me.known >= Q ? 'ALL DONE!' : `+1  Q${me.known}` }); }
+    if (me.known > v.prevKnown) { sfx(me.known >= Q ? 'done' : 'copy'); buzz(me.known >= Q ? [40, 60, 40] : 30); const mm = lastRender.find(s => s.me); if (mm) v.floats.push({ x: mm.x, y: mm.y, t: 0, txt: me.known >= Q ? 'ALL DONE!' : `+1  Q${me.known}` }); }
     v.prevKnown = me.known;
     const frac = me.q >= 0 ? Math.round(me.copyT / v.S.copySecs * 50) : -1, key = `C${me.kb}|${me.q}|${frac}|${seated}`;
     if (key !== hudKey) {
@@ -393,10 +394,10 @@ function hud(v) {
       $('#hudInfo').replaceChildren(qs, el('span', { className: 'seat ' + (seated ? 'ok' : 'no'), textContent: seated ? 'In your seat' : 'Out of seat' }));
     }
     if (copyLock && me.known >= Q) setLock(false);
-    hint = me.src != null ? `Copying from ${me.who}… don't move${copyLock ? (touch ? ' (tap Copy to stop)' : ' (E to stop)') : ''}` : me.known >= Q ? (seated ? `All answers! Stay put, or hand in and leave${touch ? '' : ' (H)'}.` : 'All answers! Get back to your seat to hand in.')
-      : me.near != null ? (touch ? `Tap or hold Copy to copy from ${me.who}` : `Hold Space or press E to copy from ${me.who}`) : 'Find someone with an answer you lack. The topper is yellow.';
+    hint = me.src != null ? `Copying from ${me.who}… don't move${copyLock ? (touch ? ' (tap Copy to stop)' : ` (${keyLabel('lock')} to stop)`) : ''}` : me.known >= Q ? (seated ? `All answers! Stay put, or hand in and leave${touch ? '' : ` (${keyLabel('leave')})`}.` : 'All answers! Get back to your seat to hand in.')
+      : me.near != null ? (touch ? `Tap or hold Copy to copy from ${me.who}` : `Hold ${keyLabel('copy')} or press ${keyLabel('lock')} to copy from ${me.who}`) : 'Find someone with an answer you lack. The topper is yellow.';
     if (s.t < 30 && !seated) { hint = 'The bell is coming: get back to your seat!'; warn = true; }
-    if (v.danger === 2) { hint = me.src != null || keys.has(' ') || copyHeld || copyLock ? '👁 The teacher is looking at you! Stop copying!' : '👁 The teacher can see you. Freeze!'; warn = true; }
+    if (v.danger === 2) { hint = me.src != null || keys.has('copy') || copyHeld || copyLock ? '👁 The teacher is looking at you! Stop copying!' : '👁 The teacher can see you. Freeze!'; warn = true; }
     else if (v.danger === 1 && !warn) { hint = '⚠ Teacher nearby. Careful…'; warn = true; }
   }
   const h = $('#hint'); h.textContent = hint; h.classList.toggle('warn', warn);
@@ -405,17 +406,15 @@ function hud(v) {
 /* ---------------- input ---------------- */
 const typing = e => e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
-  if (typing(e) || app.screen !== 'game') return;
-  const k = e.key.toLowerCase(); keys.add(k);
-  if (k === 'e' && !e.repeat && app.view?.role === 'cheater') setLock(!copyLock);
-  if (k === 'h' && !e.repeat && app.view?.role === 'cheater' && !$('#leaveHallBtn').hidden) handInLeave();
-  if (k === 'f' && !e.repeat) useIt('drink');
-  if (k === 'g' && !e.repeat) useIt('smog');
-  if (k === 'v' && !e.repeat) useIt('stun');
-  if (k === 't' && !e.repeat) useIt('trap');
-  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+  if (typing(e) || app.screen !== 'game' || !$('#keysModal').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = actionFor(e.code); if (!k) return;
+  e.preventDefault(); keys.add(k);
+  if (e.repeat) return;
+  if (k === 'lock' && app.view?.role === 'cheater') setLock(!copyLock);
+  if (k === 'leave' && app.view?.role === 'cheater' && !$('#leaveHallBtn').hidden) handInLeave();
+  if (k === 'drink' || k === 'smog' || k === 'stun' || k === 'trap') useIt(k);
 });
-addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('keyup', e => { const k = actionFor(e.code); if (k) keys.delete(k); });
 addEventListener('blur', () => { keys.clear(); copyHeld = false; });
 const cv = $('#cv');
 function pick(px, py) {
@@ -435,20 +434,25 @@ cv.addEventListener('pointerup', e => {
   down = null;
 });
 cv.addEventListener('pointercancel', () => down = null);
-const joyEl = $('#joy'), knob = $('#knob');
-let joyId = null;
+// Floating joystick (phone): touch anywhere in the zone and the stick appears under your thumb.
+const joyEl = $('#joy'), knob = $('#knob'), zone = $('#joyZone');
+let joyId = null, jc = null;
+const JR = 62;
 const joyMove = e => {
-  const r = joyEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
-  let x = (e.clientX - cx) / R, y = (e.clientY - cy) / R; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-  joy.x = x; joy.y = y; knob.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`;
+  let x = (e.clientX - jc.x) / JR, y = (e.clientY - jc.y) / JR; const m = Math.hypot(x, y);
+  if (m > 1) { x /= m; y /= m; if (m > 1.5) { jc.x = e.clientX - x * JR; jc.y = e.clientY - y * JR; placeJoy(); } } // base follows a thumb that drifts far
+  const dz = Math.hypot(x, y) < 0.15 ? 0 : 1;
+  joy.x = x * dz; joy.y = y * dz; knob.style.transform = `translate(${x * JR * 0.7}px,${y * JR * 0.7}px)`;
 };
-joyEl.addEventListener('pointerdown', e => { joyId = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); });
-joyEl.addEventListener('pointermove', e => e.pointerId === joyId && joyMove(e));
-const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ''; };
-joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+const placeJoy = () => { const r = $('#game').getBoundingClientRect(); joyEl.style.left = jc.x - r.left - JR + 'px'; joyEl.style.top = jc.y - r.top - JR + 'px'; joyEl.style.bottom = 'auto'; };
+zone.addEventListener('pointerdown', e => { if (joyId != null) return; e.preventDefault(); joyId = e.pointerId; zone.setPointerCapture(e.pointerId); jc = { x: e.clientX, y: e.clientY }; placeJoy(); joyEl.classList.add('on'); joyMove(e); });
+zone.addEventListener('pointermove', e => e.pointerId === joyId && joyMove(e));
+const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ''; joyEl.classList.remove('on'); joyEl.style.left = joyEl.style.top = joyEl.style.bottom = ''; };
+zone.addEventListener('pointerup', joyEnd); zone.addEventListener('pointercancel', joyEnd);
+const buzz = p => { if (touch) try { navigator.vibrate?.(p); } catch {} };
 const cb = $('#copyBtn');
 const setCopy = on => { copyHeld = on; cb.classList.toggle('held', on || copyLock); };
-function setLock(on) { copyLock = on; cb.classList.toggle('held', on || copyHeld); cb.classList.toggle('locked', on); cb.textContent = on ? 'Stop' : 'Copy'; }
+function setLock(on) { copyLock = on; cb.classList.toggle('held', on || copyHeld); cb.classList.toggle('locked', on); cb.querySelector('.abL').textContent = on ? 'Stop' : 'Copy'; cb.querySelector('.abI').textContent = on ? '✋' : '✍️'; }
 let cbDown = 0;
 cb.addEventListener('pointerdown', e => { e.preventDefault(); cb.setPointerCapture(e.pointerId); cbDown = performance.now(); if (copyLock) { setLock(false); cbDown = 0; } else setCopy(true); });
 cb.addEventListener('pointerup', () => { if (cbDown && performance.now() - cbDown < 250) setLock(true); cbDown = 0; setCopy(false); });
@@ -470,7 +474,7 @@ function useIt(item) {
 function v_items() {
   const v = app.view, bar = $('#itemBar'); bar.replaceChildren();
   if (!v) return;
-  for (const [id, key] of [['drink', 'F'], ['smog', 'G'], ['stun', 'V'], ['trap', 'T']]) if (v.items[id]) bar.append(el('button', { className: 'itemBtn', title: `${TOOLS[id].name} (${key})`, onclick: () => useIt(id) }, icon(id), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
+  for (const [id, key] of ['drink', 'smog', 'stun', 'trap'].map(id => [id, keyLabel(id)])) if (v.items[id]) bar.append(el('button', { className: 'itemBtn', title: `${TOOLS[id].name} (${key})`, onclick: () => useIt(id) }, icon(id), el('span', { className: 'abL', textContent: { drink: 'Drink', smog: 'Smog', stun: 'Stun', trap: 'Trap' }[id] }), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
 }
 function handInLeave() { if (confirm('Hand in your sheet and leave the hall? A stand-in will sit at your desk. You cannot come back in.')) { toHost({ type: 'leavehall' }); toast('Sheet handed in. You left the hall', 'g'); } }
 $('#leaveHallBtn').onclick = handInLeave;
@@ -574,15 +578,48 @@ const navFrom = () => app.screen === 'shop' || app.screen === 'history' ? (app.l
 $('#navShop').onclick = () => { if (app.screen === 'game') return; const f = navFrom(); show('shop'); openShop(f); };
 $('#navHist').onclick = () => { if (app.screen === 'game') return; histFrom = navFrom(); show('history'); openHistory(); };
 $('#brand').onclick = () => { if (app.screen === 'shop') $('#shopBack').click(); else if (app.screen === 'history') $('#histBack').click(); };
-const muteIco = () => $('#muteBtn').textContent = isMuted() ? '🔇' : '🔊';
-$('#muteBtn').onclick = () => { setMuted(!isMuted()); muteIco(); sfx('click'); }; muteIco();
+const muteIco = () => $('#muteBtn').textContent = isMuted() ? '🔇 Sound: off' : '🔊 Sound: on';
+$('#muteBtn').onclick = e => { e.stopPropagation(); setMuted(!isMuted()); muteIco(); sfx('click'); }; muteIco();
+$('#setBtn').onclick = e => { e.stopPropagation(); $('#acctMenu').hidden = true; $('#setMenu').hidden = !$('#setMenu').hidden; };
+document.addEventListener('click', () => $('#setMenu').hidden = true);
 document.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && !b.disabled && b.id !== 'copyBtn' && b.id !== 'muteBtn') sfx('click'); });
 startBackground($('#bgfx'));
+
+/* ---------------- keyboard controls panel ---------------- */
+let capturing = null;
+function renderKeys() {
+  const list = $('#keysList'), m = bindings(); list.replaceChildren();
+  for (const [id, name] of ACTIONS) {
+    const slots = [0, 1].map(i => {
+      const on = capturing && capturing.id === id && capturing.slot === i, code = m[id][i];
+      return el('button', { className: 'keyBtn' + (on ? ' cap' : '') + (code ? '' : ' empty'), textContent: on ? 'Press a key…' : code ? codeLabel(code) : '+', onclick: () => { capturing = on ? null : { id, slot: i }; $('#keysNote').textContent = ''; renderKeys(); } });
+    });
+    list.append(el('div', { className: 'keyRow' }, el('span', { textContent: name }), ...slots));
+  }
+  $('#keysReset').disabled = isDefault();
+}
+const openKeys = () => { capturing = null; $('#keysNote').textContent = ''; renderKeys(); $('#keysModal').hidden = false; keys.clear(); };
+const closeKeys = () => { capturing = null; $('#keysModal').hidden = true; };
+$('#keysBtn').onclick = () => { $('#setMenu').hidden = true; openKeys(); }; $('#keysDone').onclick = closeKeys; $('#keysClose').onclick = closeKeys;
+$('#keysModal').addEventListener('pointerdown', e => { if (e.target.id === 'keysModal') closeKeys(); });
+$('#keysReset').onclick = () => { resetKeys(); capturing = null; $('#keysNote').textContent = 'Back to the default keys.'; renderKeys(); refreshKeyUi(); };
+addEventListener('keydown', e => {
+  if ($('#keysModal').hidden) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!capturing) { if (e.code === 'Escape') closeKeys(); return; }
+  if (e.code === 'Escape') { capturing = null; renderKeys(); return; }
+  const code = e.code === 'Delete' || e.code === 'Backspace' ? null : e.code;
+  if (code && ['MetaLeft', 'MetaRight', 'ContextMenu'].includes(code)) return;
+  const name = ACTIONS.find(a => a[0] === capturing.id)[1], from = bind(capturing.id, capturing.slot, code);
+  $('#keysNote').textContent = from ? `${codeLabel(code)} was moved from "${ACTIONS.find(a => a[0] === from)[1]}" to "${name}".` : '';
+  capturing = null; renderKeys(); refreshKeyUi(); sfx('pop');
+}, true);
+function refreshKeyUi() { if (app.view) { v_items(); hudKey = ''; } }
 $('#shopBack').onclick = () => { const b = shopBack(); show(b === 'lobby' && app.lobby ? 'lobby' : b === 'results' ? 'results' : 'home'); if (app.screen === 'lobby') renderLobby(); };
 $('#histBack').onclick = () => show(histFrom === 'lobby' && app.lobby ? 'lobby' : histFrom === 'results' ? 'results' : 'home');
 let histFrom = 'home';
 function menuItem(txt, fn) { return el('button', { textContent: txt, onclick: () => { $('#acctMenu').hidden = true; fn(); } }); }
-$('#acctBtn').onclick = async e => {
+$('#acctBtn').onclick = async e => { $('#setMenu').hidden = true;
   e.stopPropagation();
   if (!P.user) { try { await signIn(); } catch (err) { if (err?.code !== 'auth/popup-closed-by-user') alert('Sign-in failed: ' + (err?.message || err)); } return; }
   const m = $('#acctMenu'); m.replaceChildren(

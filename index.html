@@ -19,8 +19,7 @@
 <canvas id="bgfx" aria-hidden="true"></canvas>
 <header>
   <span class="brand" id="brand" title="Home"><img class="logo" src="img/logo.svg" alt="">Exam Hall</span>
-  <nav class="hnav"><button id="navShop" class="nav" title="Shop"><span class="ni">🛍️</span><span class="nl">Shop</span></button><button id="navHist" class="nav" title="History"><span class="ni">📜</span><span class="nl">History</span></button><a class="nav" href="guide" target="_blank" rel="noopener" title="How to play"><span class="ni">📖</span><span class="nl">Guide</span></a></nav>
-  <div class="hright"><button id="coinPill" class="coins" title="Your coins: open the shop"><span class="coinIco">🪙</span> <b id="coinN">0</b></button><button id="muteBtn" class="nav sq" title="Sound on/off">🔊</button><div class="acct"><button id="acctBtn" class="small"></button><div id="acctMenu" class="menu" hidden></div></div><span id="roomTag" class="pill" hidden></span><button id="leaveBtn" class="small" hidden>Leave</button></div>
+  <div class="hright"><nav class="hnav"><button id="navShop" class="nav" title="Shop"><span class="ni">🛍️</span><span class="nl">Shop</span></button><button id="navHist" class="nav" title="History"><span class="ni">📜</span><span class="nl">History</span></button></nav><button id="coinPill" class="coins" title="Your coins: open the shop"><span class="coinIco">🪙</span> <b id="coinN">0</b></button><div class="acct"><button id="setBtn" class="nav sq" title="Settings">⚙️</button><div id="setMenu" class="menu" hidden><a class="mi" href="guide" target="_blank" rel="noopener">📖 How to play</a><button id="keysBtn">⌨️ Keyboard controls</button><button id="muteBtn">🔊 Sound: on</button></div></div><div class="acct"><button id="acctBtn" class="small"></button><div id="acctMenu" class="menu" hidden></div></div><span id="roomTag" class="pill" hidden></span><button id="leaveBtn" class="small" hidden>Leave</button></div>
 </header>
 
 <section id="home" class="screen">
@@ -32,7 +31,7 @@
     <div class="hero">
       <div class="kick">Multiplayer · free · no download</div>
       <h1>One teacher.<br><span class="hl">Everyone else is <span class="wob">cheating.</span></span></h1>
-      <p class="lead">Sneak around the exam hall, copy answers from the topper and get back to your seat before the bell, all without walking into the teacher's torch.</p>
+      <p class="lead">Sneak around the exam hall, copy answers from the topper and get back to your seat before the bell, all without walking into the teacher's vision.</p>
     </div>
     <div class="card play">
       <label class="field"><span>Your name</span><input id="nameIn" maxlength="16" placeholder="e.g. Sam" autocomplete="off"></label>
@@ -78,8 +77,8 @@
           <div class="rule"><div><b>Questions</b><small>answers each cheater needs</small></div><div class="rrow"><input type="number" id="r_questions"></div></div>
           <div class="rule"><div><b>Copy time</b><small>seconds to copy one answer</small></div><div class="rrow"><input type="number" id="r_copySecs"><span class="u">s</span></div></div>
           <div class="rule"><div><b>Exam length</b></div><div class="rrow"><input type="number" id="r_examMin"><span class="u">min</span></div></div>
-          <div class="rule"><div><b>Torch angle</b><small>how wide the teacher sees</small></div><div class="rrow"><input type="number" id="r_angle"><span class="u">°</span></div></div>
-          <div class="rule"><div><b>Torch range</b><small>how far the teacher sees</small></div><div class="rrow"><input type="number" id="r_range"><span class="u">desks</span></div></div>
+          <div class="rule"><div><b>Vision angle</b><small>how wide the teacher sees</small></div><div class="rrow"><input type="number" id="r_angle"><span class="u">°</span></div></div>
+          <div class="rule"><div><b>Vision range</b><small>how far the teacher sees</small></div><div class="rrow"><input type="number" id="r_range"><span class="u">desks</span></div></div>
           <div class="rule"><div><b>Teacher needs</b><small>share of cheaters caught to win</small></div><div class="rrow"><input type="number" id="r_needPct"><span class="u">%</span></div></div>
           <div class="rule"><div><b>Shop tools</b><small>skates, drinks, smog, stun, traps, binoculars</small></div><div class="rrow"><label class="chk"><input type="checkbox" id="r_tools"><span>allowed</span></label></div></div>
         </div>
@@ -98,13 +97,14 @@
     <div id="hudInfo"></div>
     <div id="hint"></div>
   </div>
+  <div id="joyZone"></div>
   <div id="joy"><div id="knob"></div></div>
-  <button id="copyBtn">Copy</button>
-  <button id="handinBtn" class="primary">Hand in</button>
+  <button id="copyBtn"><span class="abI">✍️</span><span class="abL">Copy</span></button>
+  <button id="handinBtn" class="primary"><span class="abI">📋</span><span class="abL">Hand in</span></button>
   <div id="boostFx"></div>
   <div id="fxBar" class="fxBar"></div>
   <div id="itemBar" class="itemBar"></div>
-  <button id="leaveHallBtn" class="leaveHall" hidden>📤 Hand in &amp; leave</button>
+  <button id="leaveHallBtn" class="leaveHall" hidden><span class="abI">📤</span><span class="abL">Hand in &amp; leave</span></button>
   <div id="outBanner" class="outBanner" hidden>📤 You handed in and left the hall. Watching from outside until the bell…</div>
   <div id="intro" hidden>
     <div class="introCard">
@@ -157,15 +157,24 @@
 
 <template id="howtoTpl">
   <div class="steps">
-    <div class="step"><div class="ico">🎭</div><div><b>Roles.</b> One player is the <b>teacher</b>. Everyone else is a <b>cheater</b> hidden among NPC students. One NPC, the <b class="y">topper</b>, knows every answer. Cheaters see the topper in yellow; the teacher doesn't.</div></div>
-    <div class="step"><div class="ico">✏️</div><div><b>Copy.</b> Cheaters see the whole room and the teacher's torch. Move with <kbd>WASD</kbd> or the joystick. Stand still next to someone who has an answer you lack and hold <kbd>Space</kbd> (or Copy), or press <kbd>E</kbd> (tap Copy) to keep copying hands-free until you move. Progress is kept while you stay put.</div></div>
-    <div class="step"><div class="ico">🪑</div><div><b>Pass.</b> Have every answer, be <b>back in your own seat</b> when the bell rings, and stay off the teacher's list. Done early? Press <kbd>H</kbd> to hand in and leave, and a stand-in keeps your desk.</div></div>
-    <div class="step"><div class="ico">🔦</div><div><b>Catch.</b> The teacher sees only inside the torch, and students appear as IDs. NPCs never move, so anyone <b>walking</b> or <b>copying</b> (head turned, pencil) is a cheater. Click a student to note them; click again to remove.</div></div>
-    <div class="step"><div class="ico">🏁</div><div><b>Win.</b> The list holds as many names as there are cheaters and is handed in at the bell or with <b>Hand in</b>. The teacher wins by naming <b class="needTxt">60%</b> of the cheaters.</div></div>
+    <div class="step"><div class="ico">🎭</div><div><b>Roles:</b> One player is the <b>teacher</b>. Everyone else is a <b>cheater</b> hidden among NPC students. One NPC, the <b class="y">topper</b>, knows every answer. Cheaters see the topper in yellow; the teacher doesn't.</div></div>
+    <div class="step"><div class="ico">✏️</div><div><b>Copy:</b> Cheaters see the whole room and the teacher's vision cone. Move with <kbd>WASD</kbd> or the joystick. Stand still next to someone who has an answer you lack and hold <kbd>Space</kbd> (or Copy), or press <kbd>E</kbd> (tap Copy) to keep copying hands-free until you move. Progress is kept while you stay put.</div></div>
+    <div class="step"><div class="ico">🪑</div><div><b>Pass:</b> Have every answer, be <b>back in your own seat</b> when the bell rings, and stay off the teacher's list. Done early? Press <kbd>H</kbd> to hand in and leave, and a stand-in keeps your desk.</div></div>
+    <div class="step"><div class="ico">🔦</div><div><b>Catch:</b> The teacher sees only inside their vision cone, and students appear as IDs. NPCs never move, so anyone <b>walking</b> or <b>copying</b> (head turned, pencil) is a cheater. Click a student to note them; click again to remove.</div></div>
+    <div class="step"><div class="ico">🏁</div><div><b>Win:</b> The list holds as many names as there are cheaters and is handed in at the bell or with <b>Hand in</b>. The teacher wins by naming <b class="needTxt">60%</b> of the cheaters.</div></div>
   </div>
   <div class="howtoFoot"><a class="guideLink" href="guide" target="_blank" rel="noopener">Read the full illustrated guide →</a></div>
 </template>
 
+<div id="keysModal" class="modal" hidden>
+  <div class="modalCard">
+    <div class="cardHead"><h2>Keyboard controls</h2><button id="keysClose" class="small icon" title="Close">×</button></div>
+    <p class="muted small">Click a key, then press the new one. <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears. Saved on this device.</p>
+    <div id="keysList" class="keysList"></div>
+    <p id="keysNote" class="msg"></p>
+    <div class="row end"><button id="keysReset">Reset to defaults</button><button id="keysDone" class="primary">Done</button></div>
+  </div>
+</div>
 <div id="toasts"></div>
 <script type="module" src="js/main.js"></script>
 </body>

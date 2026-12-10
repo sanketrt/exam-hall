@@ -540,3 +540,50 @@ body.touch[data-screen=game] #toasts{bottom:170px}
 .touch .fxBar{bottom:auto;top:160px;right:84px}
 .fxChip.stun{border-color:rgba(255,236,140,.6)}.fxChip.stun u{background:linear-gradient(90deg,#fff,#ffe36e)}
 .coinIco{animation:none}
+.modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(6,8,11,.6);backdrop-filter:blur(4px);padding:14px;animation:fade .2s ease}
+.modalCard{width:min(520px,100%);max-height:calc(100vh - 28px);overflow:auto;background:linear-gradient(180deg,#232935,#181c24);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:20px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:introIn .45s var(--spring) both}
+.modalCard h2{font-size:22px;margin:0}
+.keysList{display:grid;gap:4px;margin:12px 0 4px}
+.keyRow{display:grid;grid-template-columns:1fr 92px 92px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:15px}
+.keyBtn{font:700 14px var(--fb);padding:6px 8px;border-radius:10px;background:#0b0e13;border:1.5px solid #343b48;border-bottom-width:3px;box-shadow:none;min-height:36px}
+.keyBtn.empty{color:#5d6573;border-style:dashed;border-bottom-width:1.5px}
+.keyBtn.cap{border-color:var(--yel);color:var(--yel);animation:capPulse 1s ease-in-out infinite;font-size:12px}
+@keyframes capPulse{50%{box-shadow:0 0 0 4px rgba(240,201,74,.18)}}
+#keysNote{min-height:1.4em;color:var(--yel)}
+@media(max-width:480px){.keyRow{grid-template-columns:1fr 70px 70px;font-size:14px}}
+.hright .hnav{margin:0 4px 0 0}
+body[data-screen=game] .hnav{display:none}
+.menu .mi{display:block;color:var(--text);text-decoration:none;padding:8px 10px;border-radius:8px;font-size:15px}
+.menu .mi:hover{background:var(--panel2)}
+.menu button{font-size:15px;box-shadow:none;font-weight:600}
+#setMenu{min-width:220px}
+@media(max-width:760px){.brand{font-size:0}}
+/* ===== phone controls: floating joystick + action buttons ===== */
+#joyZone{position:absolute;left:0;bottom:0;width:50%;top:150px;display:none;touch-action:none;z-index:3}
+.touch #joyZone{display:block}
+.touch.teacher #joyZone{width:42%;top:auto;height:52%}
+.touch #joy{display:block;left:26px;bottom:34px;width:124px;height:124px;opacity:.45;pointer-events:none;z-index:3;background:radial-gradient(circle,rgba(255,255,255,.05) 0,rgba(255,255,255,.12) 70%);border:2px solid rgba(255,255,255,.28);transition:opacity .2s}
+.touch #joy.on{opacity:1;transition:none}
+.touch #knob{left:35px;top:35px;width:54px;height:54px;background:radial-gradient(circle at 35% 30%,#fff,#cfd6e2 60%,#9aa4b4);box-shadow:0 6px 16px rgba(0,0,0,.5)}
+.abL{font:700 12px var(--fd);letter-spacing:.5px;text-transform:uppercase}
+.abI{font-size:30px;line-height:1}
+#copyBtn,#handinBtn,#leaveHallBtn{flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#handinBtn .abI,#leaveHallBtn .abI,.itemBtn .abL{display:none}
+.touch #copyBtn{display:none}
+.touch.cheater #copyBtn{display:flex;right:22px;bottom:28px;width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a3a2a,#22221a);border:3px solid rgba(240,201,74,.35);color:rgba(240,201,74,.55);box-shadow:0 6px 0 #0b0d11,0 12px 30px rgba(0,0,0,.5);filter:grayscale(.6);transition:filter .2s,border-color .2s,color .2s}
+.touch.cheater #copyBtn.ready{filter:none;border-color:var(--yel);color:var(--yel);background:radial-gradient(circle at 50% 35%,#5a4a12,#2d260c);animation:ready 1.2s infinite}
+.touch.cheater #copyBtn.held,.touch.cheater #copyBtn.locked{filter:none;background:radial-gradient(circle at 50% 35%,#ffe17a,#f0bd2c);color:#2a1f00;border-color:#fff3c4}
+.touch.cheater #copyBtn .abI{font-size:38px}
+.touch.teacher #handinBtn{display:flex;top:auto;right:22px;bottom:28px;width:104px;height:104px;border-radius:50%;padding:0;box-shadow:0 6px 0 #b88a12,0 12px 30px rgba(0,0,0,.5)}
+.touch.teacher #handinBtn .abI{display:block}
+.touch .itemBar{top:auto;bottom:34px;right:148px;flex-direction:row-reverse;gap:10px}
+.touch .itemBtn{width:68px;height:68px;border-radius:50%;flex-direction:column;gap:0;display:flex;align-items:center;justify-content:center}
+.touch .itemBtn .icw{width:30px;height:30px}
+.touch .itemBtn .abL{display:block;font-size:10px;margin-top:1px}
+.touch .itemBtn kbd{display:none}
+.touch #leaveHallBtn{left:auto;transform:none;right:26px;bottom:156px;top:auto;width:100px;height:100px;border-radius:50%;padding:0;font-size:11px}
+.touch #leaveHallBtn .abI{display:block}
+.touch #leaveHallBtn .abL{font-size:10px;line-height:1.1;text-align:center}
+.touch .fxBar{top:auto;bottom:156px;right:140px}
+@media(max-width:600px){.touch #cv{top:150px;height:calc(100% - 150px - 10px)}.touch #joyZone{top:150px}.touch .itemBar{right:142px;bottom:30px}.touch.cheater #copyBtn{width:104px;height:104px}.touch .fxBar{right:10px;bottom:auto;top:160px}}
+body:not(.touch) #handinBtn .abL,body:not(.touch) #leaveHallBtn .abL{font:inherit;text-transform:none;letter-spacing:0}
