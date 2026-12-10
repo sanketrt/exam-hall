@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to play · Exam Hall</title>
-<meta name="description" content="The complete guide to Exam Hall: setting up a room, playing as a cheater or the teacher, controls, rules and tips.">
+<meta name="description" content="The complete guide to Exam Hall: setting up a room, playing as a cheater or the teacher, coins, the shop, tools, controls, rules and tips.">
 <meta name="theme-color" content="#121418">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="guide">
@@ -25,6 +27,10 @@
     <a href="#cheater">Playing as a cheater</a>
     <a href="#teacher">Playing as the teacher</a>
     <a href="#winning">Winning</a>
+    <a href="#coins">Coins &amp; rewards</a>
+    <a href="#looks">Looks</a>
+    <a href="#tools">Tools</a>
+    <a href="#account">Sign-in &amp; history</a>
     <a href="#controls">Controls</a>
     <a href="#phone">On your phone</a>
     <a href="#tips">Tips</a>
@@ -86,6 +92,7 @@
             <tr><td>Torch angle</td><td>70°</td><td>How wide the teacher's torch beam is.</td></tr>
             <tr><td>Torch range</td><td>4 desks</td><td>How far the beam reaches. It is brightest near the teacher and dims towards the end.</td></tr>
             <tr><td>Teacher needs</td><td>60 %</td><td>The share of cheaters the teacher must name correctly to win. With 4 cheaters and 60 %, that's 3.</td></tr>
+            <tr><td>Shop tools</td><td>allowed</td><td>Whether players may bring <a href="#tools">tools</a> from the shop. Untick it for a fair, tool-free game; nobody's tools are used up then.</td></tr>
           </tbody>
         </table>
       </div>
@@ -191,6 +198,63 @@
       </div>
     </section>
 
+    <section id="coins">
+      <h2>Coins &amp; rewards</h2>
+      <p>Everyone starts with <b>100 coins</b>, shown at the top of the screen. You earn more at the end of every exam, win or lose, and the results screen counts up what you got.</p>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>As a…</th><th>You earn</th></tr></thead>
+          <tbody>
+            <tr><td>Cheater</td><td>5 for sitting the exam, +2 per answer copied, +40 if you pass, +10 more if you passed after handing in early.</td></tr>
+            <tr><td>Teacher</td><td>10 for running the exam, +10 per cheater named correctly, −5 per innocent student on your list, +40 if you win. Never less than 5.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Spend coins in the <b>Shop</b> (top bar, or tap your coins) on looks and tools.</p>
+    </section>
+
+    <section id="looks">
+      <h2>Looks</h2>
+      <p>Dress up your student and your teacher separately. Tap any item to <b>try it on</b> the big preview, then press the yellow <b>Buy</b> button to spend your coins. Tap an item you already own to wear it.</p>
+      <figure class="wide"><img src="img/guide/shop-looks.webp" alt="The shop with a crown being tried on" loading="lazy"><figcaption>Trying on the crown before buying it. Owned items say "Owned"; the one you're wearing says "Wearing".</figcaption></figure>
+      <ul class="bul">
+        <li><b>Student looks</b>: shirt colour, hat (cap, beanie, headphones, graduation cap, party hat, crown), glasses, and an item on your desk (sipper bottle, pencil box, apple, books, mug).</li>
+        <li><b>Teacher looks</b>: coat colour, hat (bowler, beret, top hat, graduation cap), glasses, and extras like a mustache, beard or bow tie.</li>
+      </ul>
+      <p class="note"><b>Looks never give you away.</b> Only other cheaters see a student's look. To the teacher, every student is the same plain blue, so a crown can't get you caught. Everyone sees the teacher's look.</p>
+    </section>
+
+    <section id="tools">
+      <h2>Tools</h2>
+      <p>Tools are bought in the shop's <b>Tools</b> tab. Before a game, tick the ones you want to bring in the shop or in <b>Your kit</b> in the lobby. A tool only works if you get the matching role, and you only lose it if it was actually used.</p>
+      <figure><img src="img/guide/lobby-kit.webp" alt="Your kit in the lobby" loading="lazy"><figcaption>Your kit in the lobby: tick what to bring into the next exam.</figcaption></figure>
+      <div class="tbl tools">
+        <table>
+          <thead><tr><th>Tool</th><th>Who</th><th>What it does</th><th>Used up</th></tr></thead>
+          <tbody>
+            <tr><td><span data-ico="skates"></span> Skates</td><td>Anyone</td><td>You move 30 % faster for the whole exam.</td><td>At the start of the exam</td></tr>
+            <tr><td><span data-ico="drink"></span> Energy drink</td><td>Anyone</td><td>Press <kbd>F</kbd>: a 6-second sprint at +70 % speed. Great for a dash to the topper or back to your seat.</td><td>When you drink it</td></tr>
+            <tr><td><span data-ico="smog"></span> Smog grenade</td><td>Cheaters</td><td>Press <kbd>G</kbd>: smoke fills the teacher's view and their torch shrinks to 1 desk for 5 seconds. Everyone hears it and sees the cloud.</td><td>When you throw it</td></tr>
+            <tr><td><span data-ico="trap"></span> Trap</td><td>Teacher</td><td>Three hidden traps. Press <kbd>T</kbd> to drop one where you stand, in an aisle. A cheater who walks over one is stuck for 2.5 seconds, and the teacher hears an alarm and sees a red pulse there, even in the dark.</td><td>At the start of the exam</td></tr>
+            <tr><td><span data-ico="binoculars"></span> Binoculars</td><td>Teacher</td><td>Your torch reaches 2 desks further for the whole exam. Cheaters are told when the teacher brought them.</td><td>At the start of the exam</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="two">
+        <figure><img src="img/guide/smog.webp" alt="Smog around the teacher" loading="lazy"><figcaption>A cheater threw smog: the teacher's torch has shrunk to a stub inside the cloud. Move now!</figcaption></figure>
+        <figure><img src="img/guide/trap.webp" alt="Teacher view with traps" loading="lazy"><figcaption>Teacher's view: a set trap in the aisle, and a sprung one pulsing red. Someone is stuck right there.</figcaption></figure>
+      </div>
+      <p class="note">Cheaters only spot a trap when they're about a desk away from it, so watch the aisles near the teacher's favourite spots. Traps can't be placed at the front of the room or right next to a desk.</p>
+      <figure><img src="img/guide/shop-tools.webp" alt="The tools tab of the shop" loading="lazy"><figcaption>The Tools tab. Tick "Bring one to my next game" to pack it.</figcaption></figure>
+    </section>
+
+    <section id="account">
+      <h2>Sign-in &amp; history</h2>
+      <p>You can play without an account: your coins, looks and history stay in this browser. Press <b>Sign in</b> (top right) to sign in with Google and keep them everywhere. The first time you sign in, everything you earned as a guest on that device moves into your account.</p>
+      <p><b>History</b> in the top bar shows your totals (exams played, passes, times caught, wins as teacher, coins earned) and your recent exams.</p>
+      <figure><img src="img/guide/history.webp" alt="The history page" loading="lazy"><figcaption>Your exam history.</figcaption></figure>
+    </section>
+
     <section id="controls">
       <h2>Controls</h2>
       <div class="tbl">
@@ -203,6 +267,10 @@
             <tr><td>Aim torch (teacher)</td><td>Move the mouse</td><td>Drag on the room</td></tr>
             <tr><td>Note a student</td><td>Click them</td><td>Tap them</td></tr>
             <tr><td>Remove from list</td><td>Click them again, or the ID in your list</td><td>Tap them again, or the ID in your list</td></tr>
+            <tr><td>Energy drink</td><td><kbd>F</kbd> or its button (bottom right)</td><td>Tap its button</td></tr>
+            <tr><td>Smog grenade (cheater)</td><td><kbd>G</kbd> or its button</td><td>Tap its button</td></tr>
+            <tr><td>Drop a trap (teacher)</td><td><kbd>T</kbd> or its button</td><td>Tap its button</td></tr>
+            <tr><td>Sound on/off</td><td>🔊 in the top bar</td><td>🔊 in the top bar</td></tr>
             <tr><td>Hand in &amp; leave (cheater)</td><td><kbd>H</kbd> or the green button</td><td>Green <b>Hand in &amp; leave</b> button</td></tr>
             <tr><td>End early (teacher)</td><td><b>Hand in</b> button</td><td><b>Hand in</b> button</td></tr>
             <tr><td>Leave the room</td><td><b>Leave</b> (top right)</td><td><b>Leave</b> (top right)</td></tr>
@@ -259,12 +327,18 @@
       <details class="faq"><summary>What happens if someone leaves mid-exam?</summary><p>A bot takes over their student and plays on. If the host leaves, the room closes and everyone goes back to the start screen.</p></details>
       <details class="faq"><summary>Can I play alone?</summary><p>Yes. Create a room, add a few bots, and play as either the teacher or a cheater.</p></details>
       <details class="faq"><summary>Can people join during an exam?</summary><p>They can enter the lobby, and they'll play from the next round.</p></details>
+      <details class="faq"><summary>Aren't tools pay-to-win?</summary><p>Coins can only be earned by playing, and every tool has a counter: smog is short, traps only stop you for a moment, binoculars are announced to cheaters. If you want a pure game, the host can switch tools off in the rules.</p></details>
+      <details class="faq"><summary>Can I turn off the sound?</summary><p>Yes: press 🔊 in the top bar. Your choice is remembered.</p></details>
       <details class="faq"><summary>Is it fair if the host is the teacher?</summary><p>The host's browser runs the game, so a host who opens developer tools could in principle peek. For fair games with strangers, let someone else host. Between friends it doesn't matter.</p></details>
     </section>
 
     <div class="gcta"><a class="button primary big" href="./">Start playing →</a></div>
   </main>
 </div>
+<script type="module">
+import { ICONS } from './js/icons.js';
+document.querySelectorAll('[data-ico]').forEach(e => { e.className = 'icw gico'; e.innerHTML = ICONS[e.dataset.ico] || ''; });
+</script>
 <script>
 const links = [...document.querySelectorAll('.toc a')], byId = new Map(links.map(a => [a.hash.slice(1), a]));
 const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); byId.get(e.target.id)?.classList.add('on'); } }, { rootMargin: '-30% 0px -60% 0px' });

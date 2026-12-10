@@ -3,8 +3,10 @@ import * as net from './net.js';
 import { draw, toWorld } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, SMOG_RANGE, TRAP_N, trapSpotOk, cleanLook, randomLook } from './looks.js';
-import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse } from './profile.js';
-import { openShop, shopBack, openHistory } from './shop.js';
+import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have } from './profile.js';
+import { openShop, shopBack, openHistory, preview } from './shop.js';
+import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
+import { startDemo, stopDemo } from './attract.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
@@ -16,11 +18,17 @@ if (touch) document.body.classList.add('touch');
 const app = { pid: null, isHost: false, conn: null, peer: null, code: null, lobby: null, view: null, screen: 'home' };
 const H = { players: [], teacher: null, S: { ...DEFAULTS }, conns: new Map(), game: null, inGame: new Set(), nextPid: 1, loop: null, state: 'lobby' };
 
-function show(id) { app.screen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function show(id) {
+  app.screen = id; document.body.dataset.screen = id; document.body.classList.toggle('noBg', id === 'game');
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  if (id === 'home') startDemo(); else stopDemo();
+  scrollTo(0, 0);
+}
 function setRoomTag(code) { $('#leaveBtn').hidden = false; const t = $('#roomTag'); t.hidden = false; t.replaceChildren('Room ', el('b', { textContent: code })); }
 function homeMsg(txt, err) { const m = $('#homeMsg'); m.textContent = txt; m.classList.toggle('err', !!err); }
 const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
-const avatar = p => el('span', { className: 'av', textContent: p.bot ? '🤖' : p.name.slice(0, 1).toUpperCase(), style: `background:${p.bot ? '#2b3038' : `hsl(${hue(p.name)} 65% 68%)`}` });
+const avatar = (p, teach) => { const c = el('canvas', { className: 'av' }); requestAnimationFrame(() => preview(c, teach ? 'teacher' : 'student', teach ? p.looks?.teacher : p.looks?.student)); return p.bot ? el('span', { className: 'avw' }, c, el('span', { className: 'botb', textContent: '🤖' })) : el('span', { className: 'avw' }, c); };
+const seenPids = new Set();
 const cleanName = n => (String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16)) || 'Player';
 
 for (const b of document.querySelectorAll('.howtoBody')) b.append($('#howtoTpl').content.cloneNode(true));
@@ -114,7 +122,7 @@ function clientMsg(m) {
       break;
     case 'start': startView(m); break;
     case 'snap': if (app.view) onSnap(m); break;
-    case 'end': app.view = null; showResults(m); break;
+    case 'end': app.view = null; stopAmbience(); sfx('bell'); showResults(m); break;
     case 'closed': goHome('The host closed the room.'); break;
   }
 }
@@ -143,7 +151,7 @@ function renderLobby() {
   $('#pCount').textContent = m.players.length;
   const list = $('#playerList'); list.replaceChildren();
   for (const p of m.players) {
-    const isT = p.pid === m.teacher, row = el('div', { className: 'pl' + (isT ? ' teach' : '') + (p.pid === app.pid ? ' me' : '') }, avatar(p), el('span', { className: 'nm', textContent: p.name }));
+    const isT = p.pid === m.teacher, row = el('div', { className: 'pl' + (isT ? ' teach' : '') + (p.pid === app.pid ? ' me' : '') + (seenPids.has(p.pid) ? '' : ' new') }, avatar(p, isT), el('span', { className: 'nm', textContent: p.name }));
     if (p.pid === app.pid) row.append(el('span', { className: 'tag', textContent: 'you' }));
     if (p.host) row.append(el('span', { className: 'tag', textContent: 'host' }));
     row.append(el('span', { className: 'tag ' + (isT ? 't' : 'c'), textContent: isT ? '🔦 teacher' : 'cheater' }));
@@ -155,7 +163,7 @@ function renderLobby() {
       if (p.bot) acts.append(el('button', { className: 'small icon', textContent: '×', title: 'Remove bot', onclick: () => { H.players = H.players.filter(q => q.pid !== p.pid); fixTeacher(); broadcastLobby(); } }));
       row.append(acts);
     }
-    list.append(row);
+    list.append(row); if (!seenPids.has(p.pid)) { seenPids.add(p.pid); if (seenPids.size > 1) sfx('pop'); }
   }
   $('#addBot').style.display = host && !m.inGame ? '' : 'none';
   $('#startBtn').style.display = host ? '' : 'none';
@@ -205,12 +213,15 @@ function startView(m) {
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
   setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); if (m.items?.drink) toast(`⚡ Energy drink ready: press ${touch ? 'its button' : 'F'}`, 'y'); if (m.items?.smog) toast(`💨 Smog grenade ready: press ${touch ? 'its button' : 'G'}`, 'y'); if (m.items?.trap) toast(`🪤 ${TRAP_N} traps ready: press ${touch ? 'its button' : 'T'} in an aisle to drop one`, 'y'); }, 600);
   v_items();
-  keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
+  keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; app.view.floats = []; show('game');
   consume(m.used);
   const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
   $('#introRole').textContent = T ? 'You are the' : 'You are a';
   $('#introRole').style.color = T ? 'var(--grn)' : 'var(--yel)';
-  $('#introSub').textContent = T ? 'Teacher 🔦' : `Cheater · #${m.you.num}`;
+  $('#introSub').textContent = T ? 'Teacher' : `Cheater · #${m.you.num}`;
+  requestAnimationFrame(() => preview($('#introAv'), T ? 'teacher' : 'student', T ? m.tlook : app.view.looks.get(m.you.num), {}));
+  sfx('bell'); startAmbience(); app.view.used = m.used || {};
+  if (m.bino) setTimeout(() => sfx('zoom'), 700);
   const tips = T ? [`Walk with ${ctrl}; ${touch ? 'drag on the room' : 'aim with the mouse'} to point your torch.`, 'NPCs never move. Anyone walking, or copying with their head turned, is a cheater.', `${touch ? 'Tap' : 'Click'} a student to note their ID. You can list ${m.cap} and need ${m.need} right.`]
     : [`Your seat is marked. Walk with ${ctrl}.`, `Stand next to the yellow topper (or a cheater with answers) and ${touch ? 'hold Copy, or tap it to keep copying' : 'hold Space, or press E to keep copying hands-free'}.`, 'Stay out of the green torch, and be back in your seat at the bell.'];
   $('#introTips').replaceChildren(...tips.map(t => el('li', { textContent: t })));
@@ -222,9 +233,9 @@ const TOAST_ICON = { '🔭': 'binoculars', '🛼': 'skates', '⚡': 'drink', '�
 function toast(txt, cls = '') { const ic = Object.keys(TOAST_ICON).find(e => txt.startsWith(e)); const t = el('div', { className: 'toast ' + cls }); if (ic) { t.append(icon(TOAST_ICON[ic]), txt.slice(ic.length).trim()); } else t.textContent = txt; $('#toasts').append(t); setTimeout(() => t.remove(), 2300); }
 function onSnap(m) {
   const v = app.view, p = v.snap || {};
-  if (m.smog > 0 && !(p.smog > 0)) toast(v.role === 'teacher' ? '💨 Smog! You can barely see for a few seconds' : '💨 Smog! The teacher is half blind: move now', v.role === 'teacher' ? 'r' : 'g');
-  if (m.trapped > 0 && !(p.trapped > 0)) { toast('🪤 Trapped! Stuck for a moment, and the teacher heard it', 'r'); beep(220); }
-  if (v.role === 'teacher' && (m.alarms?.length || 0) > (p.alarms?.length || 0)) { toast('🪤 Snap! Someone stepped in a trap', 'g'); beep(880); }
+  if (m.smog > 0 && !(p.smog > 0)) { toast(v.role === 'teacher' ? '💨 Smog! You can barely see for a few seconds' : '💨 Smog! The teacher is half blind: move now', v.role === 'teacher' ? 'r' : 'g'); sfx('smog'); }
+  if (m.trapped > 0 && !(p.trapped > 0)) { toast('🪤 Trapped! Stuck for a moment, and the teacher heard it', 'r'); sfx('snap'); }
+  if (v.role === 'teacher' && (m.alarms?.length || 0) > (p.alarms?.length || 0)) { toast('🪤 Snap! Someone stepped in a trap', 'g'); sfx('alarm'); }
   else if (v.role !== 'teacher' && !(m.trapped > 0) && (m.alarms?.length || 0) > (p.alarms?.length || 0)) toast('🪤 Someone got caught in a trap', 'y');
   if (m.items) {
     for (const k of ['drink', 'smog']) if (v.items[k] && !m.items[k]) useItem(k);
@@ -253,6 +264,7 @@ function frame(ts) {
     }
   }
   v.walking = Math.hypot(me.x - ox, me.y - oy) > 1e-4;
+  audio(v, dt, teach);
   if (v.walking && copyLock) setLock(false);
   if (teach && mouse && cam) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
   if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has(' ') }); }
@@ -279,21 +291,40 @@ function frame(ts) {
     if (sm.src == null && sm.near != null && sm.known < v.S.questions) v.prompt = touch ? 'Copy' : 'Space / E';
     cb.classList.toggle('ready', !!v.prompt || sm.src != null);
   }
+  if (v.danger === 2 && v.prevDanger !== 2) sfx('seen'); v.prevDanger = v.danger;
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: vs, smog: snap?.smog || 0, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: vs, smog: snap?.smog || 0, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
+  for (const f of v.floats) f.t += dt; v.floats = v.floats.filter(f => f.t < 1.4);
   hud(v);
 }
 requestAnimationFrame(frame);
 
+// Game audio driven each frame: footsteps, the teacher's heels, pencil scratching, heartbeat.
+function audio(v, dt, teach) {
+  const a = v.aud ||= { step: 0, tstep: 0, scr: 0, beat: 0, tx: null, ty: null };
+  const boost = v.snap?.boost > 0, skates = !!v.used?.skates;
+  if (v.walking && !v.out) {
+    a.step -= dt;
+    if (a.step <= 0) { a.step = (skates ? 0.42 : 0.34) / (boost ? 1.5 : 1) / (skates ? 1 : 1); sfx(skates ? 'roll' : teach ? 'heel' : 'step'); }
+  } else a.step = Math.min(a.step, 0.05);
+  if (!teach && v.snap) {
+    const T = v.teacher, mv = a.tx == null ? 0 : Math.hypot(T.x - a.tx, T.y - a.ty) / Math.max(dt, 1e-3); a.tx = T.x; a.ty = T.y;
+    const d = Math.hypot(T.x - v.me.x, T.y - v.me.y);
+    if (mv > 0.6 && d < 14) { a.tstep -= dt; if (a.tstep <= 0) { a.tstep = 0.42; sfx('heel', { vol: 0.16 * Math.max(0.08, 1 - d / 14) ** 1.5, pan: Math.max(-1, Math.min(1, (T.x - v.me.x) / 8)) }); } }
+    if (v.snap.me?.src != null) { a.scr -= dt; if (a.scr <= 0) { a.scr = 0.22 + Math.random() * 0.15; sfx('scratch'); } }
+    if (v.danger) { a.beat -= dt; if (a.beat <= 0) { a.beat = v.danger === 2 ? 0.5 : 0.85; sfx('beat'); } } else a.beat = 0;
+  }
+}
 const fmt = t => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 let hudKey = '';
 function hud(v) {
   const s = v.snap; if (!s) return;
-  const tm = $('#hudTime'); tm.textContent = fmt(s.t); tm.classList.toggle('low', s.t < 30);
+  const tm = $('#hudTime'), sec = Math.ceil(s.t); tm.textContent = fmt(s.t); tm.classList.toggle('low', s.t < 30);
+  if (sec <= 10 && sec > 0 && sec !== v.lastTick) { v.lastTick = sec; sfx('tick'); tm.classList.remove('tickPop'); void tm.offsetWidth; tm.classList.add('tickPop'); }
   let hint, warn = false;
   if (v.role === 'teacher') {
-    if (s.flags.length > v.prevFlags) toast(`Noted #${s.flags[s.flags.length - 1]}`, 'r');
+    if (s.flags.length > v.prevFlags) { toast(`Noted #${s.flags[s.flags.length - 1]}`, 'r'); sfx('flag'); }
     v.prevFlags = s.flags.length;
     const key = 'T' + s.flags.join(',');
     if (key !== hudKey) {
@@ -317,6 +348,7 @@ function hud(v) {
       return;
     }
     if (me.known > v.prevKnown) toast(me.known >= Q ? (seated ? 'All answers copied! Hand in & leave, or stay put' : 'All answers copied! Back to your seat') : `Copied answer ${me.known}/${Q}`, me.known >= Q ? 'g' : 'y');
+    if (me.known > v.prevKnown) { sfx(me.known >= Q ? 'done' : 'copy'); const mm = lastRender.find(s => s.me); if (mm) v.floats.push({ x: mm.x, y: mm.y, t: 0, txt: me.known >= Q ? 'ALL DONE!' : `+1  Q${me.known}` }); }
     v.prevKnown = me.known;
     const frac = me.q >= 0 ? Math.round(me.copyT / v.S.copySecs * 50) : -1, key = `C${me.kb}|${me.q}|${frac}|${seated}`;
     if (key !== hudKey) {
@@ -397,13 +429,11 @@ function useIt(item) {
   if (item === 'trap') {
     const me = v.me;
     if (!trapSpotOk(v.L, me.x, me.y) || (v.snap?.traps || []).some(([x, y]) => Math.hypot(x - me.x, y - me.y) < 0.8)) { toast('Drop traps in an aisle, away from desks and other traps', 'y'); return; }
-    toHost({ type: 'use', item }); toast(`🪤 Trap set (${v.items.trap - 1} left)`, 'g'); return;
+    toHost({ type: 'use', item }); toast(`🪤 Trap set (${v.items.trap - 1} left)`, 'g'); sfx('trapSet'); return;
   }
   toHost({ type: 'use', item });
-  toast(item === 'drink' ? '⚡ Glug glug: sprint for 6 seconds!' : '💨 Smog thrown! The teacher can barely see', 'g');
+  if (item === 'drink') toast('⚡ Glug glug: sprint for 6 seconds!', 'g'); if (item === 'drink') { sfx('gulp'); setTimeout(() => sfx('speed'), 1200); }
 }
-let actx = null;
-function beep(f) { try { actx ||= new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.setValueAtTime(0.06, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.35); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.35); } catch {} }
 function v_items() {
   const v = app.view, bar = $('#itemBar'); bar.replaceChildren();
   if (!v) return;
@@ -415,6 +445,7 @@ $('#handinBtn').onclick = () => { if (confirm('Hand in your list now? This ends 
 
 /* ---------------- leaving ---------------- */
 function goHome(msg) {
+  stopAmbience();
   if (msg) sessionStorage.setItem('examhall-msg', msg);
   location.href = location.pathname;
 }
@@ -438,6 +469,7 @@ function showResults(r) {
   const mine = r.cheaters.find(c => c.pid === app.pid), iAmT = r.teacherPid === app.pid;
   const win = iAmT ? r.teacherWin : mine ? mine.pass : !r.teacherWin;
   $('#resBanner').className = 'banner ' + (win ? 'win' : 'lose');
+  setTimeout(() => { sfx(win ? 'win' : 'lose'); if (win) confetti(); }, 350);
   $('#resHead').textContent = iAmT ? (r.teacherWin ? '🔦 You caught them!' : '🙈 Too many got away')
     : mine ? (mine.pass ? '🎓 You passed!' : mine.flagged ? '🚨 Caught cheating' : '📉 You failed') : 'Exam over';
   $('#resSub').textContent = (r.why === 'allout' ? 'Every cheater handed in early. ' : r.why === 'handin' ? 'The teacher handed in early. ' : '') + `${r.teacher} named ${r.correct} of ${r.cap} cheaters correctly${r.wrong ? ` (plus ${r.wrong} innocent student${r.wrong === 1 ? '' : 's'})` : ''} and needed ${r.need}. ${r.teacherWin ? 'Teacher wins.' : 'Teacher loses.'}`;
@@ -454,7 +486,7 @@ function showResults(r) {
     const why = c.pass ? (c.out ? 'Handed in early and got away with it' : 'Copied everything and got away with it') : c.flagged ? (c.out ? 'Handed in early, but the teacher had their ID' : 'Caught by the teacher')
       : [c.known < r.Q && `missing ${r.Q - c.known} answer${r.Q - c.known === 1 ? '' : 's'}`, !c.seated && 'not in their seat at the bell'].filter(Boolean).join(', ').replace(/^./, m => m.toUpperCase());
     const dots = el('span', { className: 'dots' }); for (let q = 0; q < r.Q; q++) dots.append(el('i', { className: q < c.known ? 'on' : '' }));
-    list.append(el('div', { className: `res ${st}${c.pid === app.pid ? ' me' : ''}`, style: `animation-delay:${i * 90}ms` },
+    list.append(el('div', { className: `res ${st}${c.pid === app.pid ? ' me' : ''}`, style: `--d:${i * 90}ms` },
       el('div', { className: 'ricon' }, c.pass ? '😎' : c.flagged ? cuffs() : '😓'),
       el('div', { className: 'rmain' },
         el('div', { className: 'rname' }, el('span', { textContent: c.name }), c.pid === app.pid ? el('span', { className: 'tag', textContent: 'you' }) : '', el('span', { className: 'rid', textContent: '#' + c.num })),
@@ -465,7 +497,7 @@ function showResults(r) {
   $('#backBtn').style.display = app.isHost ? '' : 'none';
   $('#resWait').style.display = app.isHost ? 'none' : '';
   const rc = $('#resCoins'); rc.hidden = true;
-  recordGame(r, app.pid, { room: app.code || '' }).then(rw => { if (rw) { rc.textContent = `+${rw.coins} 🪙 coins`; rc.hidden = false; } });
+  recordGame(r, app.pid, { room: app.code || '' }).then(rw => { if (rw) { rc.replaceChildren('+', el('b', { textContent: '0' }), ' 🪙 coins'); rc.hidden = false; setTimeout(() => { countUp(rc.querySelector('b'), rw.coins, 1100); sfx('coin'); }, 700); } });
   show('results');
 }
 
@@ -478,10 +510,10 @@ function renderKit(S) {
   const k = $('#kit'); k.replaceChildren();
   const row = el('div', { className: 'kitRow' }, el('span', { className: 'kitLabel', textContent: 'Your kit' }));
   for (const [id, t] of Object.entries(TOOLS)) {
-    const n = P.data.inv[id], on = P.data.use[id] && n > 0;
+    const n = have(id), on = P.data.use[id] && n > 0;
     row.append(el('label', { className: 'kitTool' + (on && S.tools ? ' on' : '') + (!n || !S.tools ? ' off' : ''), title: t.desc },
       el('input', { type: 'checkbox', checked: on, disabled: !n || !S.tools, onchange: e => setUse(id, e.target.checked) }),
-      icon(id), `${t.name} ×${n}`));
+      icon(id), `${t.name} ×${n === Infinity ? '∞' : n}`));
   }
   row.append(el('button', { className: 'small', textContent: '🛍️ Shop & looks', onclick: () => { show('shop'); openShop('lobby'); } }));
   k.append(row);
@@ -505,8 +537,14 @@ onChange(() => {
   if (app.screen === 'lobby' && app.lobby) renderKit(app.lobby.S);
 });
 $('#coinPill').onclick = () => { if (app.screen === 'game') return; const from = app.screen; show('shop'); openShop(from === 'shop' ? 'home' : from, 'tools'); };
-$('#homeShop').onclick = () => { show('shop'); openShop('home'); };
-$('#homeHist').onclick = () => { histFrom = 'home'; show('history'); openHistory(); };
+const navFrom = () => app.screen === 'shop' || app.screen === 'history' ? (app.lobby ? 'lobby' : 'home') : app.screen;
+$('#navShop').onclick = () => { if (app.screen === 'game') return; const f = navFrom(); show('shop'); openShop(f); };
+$('#navHist').onclick = () => { if (app.screen === 'game') return; histFrom = navFrom(); show('history'); openHistory(); };
+$('#brand').onclick = () => { if (app.screen === 'shop') $('#shopBack').click(); else if (app.screen === 'history') $('#histBack').click(); };
+const muteIco = () => $('#muteBtn').textContent = isMuted() ? '🔇' : '🔊';
+$('#muteBtn').onclick = () => { setMuted(!isMuted()); muteIco(); sfx('click'); }; muteIco();
+document.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && !b.disabled && b.id !== 'copyBtn' && b.id !== 'muteBtn') sfx('click'); });
+startBackground($('#bgfx'));
 $('#shopBack').onclick = () => { const b = shopBack(); show(b === 'lobby' && app.lobby ? 'lobby' : b === 'results' ? 'results' : 'home'); if (app.screen === 'lobby') renderLobby(); };
 $('#histBack').onclick = () => show(histFrom === 'lobby' && app.lobby ? 'lobby' : histFrom === 'results' ? 'results' : 'home');
 let histFrom = 'home';
@@ -518,6 +556,7 @@ $('#acctBtn').onclick = async e => {
     el('div', { className: 'menuHead', textContent: P.user.email || P.user.displayName }),
     menuItem('📜 History & stats', () => { if (app.screen === 'game') return; histFrom = app.screen; show('history'); openHistory(); }),
     menuItem('🛍️ Shop & looks', () => { if (app.screen === 'game') return; const f = app.screen; show('shop'); openShop(f); }),
+    menuItem('🪪 Copy my player ID', () => { navigator.clipboard?.writeText(P.user.uid); toast('Player ID copied'); }),
     menuItem('Sign out', () => signOutUser()));
   m.hidden = !m.hidden;
 };

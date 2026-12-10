@@ -58,6 +58,10 @@ export async function initAuth() {
 export async function signIn() { const f = await initFb(); await f.signInWithPopup(f.auth, new f.GoogleAuthProvider()); }
 export async function signOutUser() { if (fb) await fb.signOut(fb.auth); }
 
+// Testers with unlimited tools (Firebase UIDs: opaque, safe to publish).
+const DEV_UIDS = [];
+export const isDev = () => !!P.user && DEV_UIDS.includes(P.user.uid);
+export const have = t => isDev() ? Infinity : P.data.inv[t] || 0;
 export const owns = key => P.data.owned.includes(key);
 export function buyItem(kind, slot, id) {
   const it = SLOTS[kind].find(s => s.id === slot)?.items.find(i => i[0] === id), key = itemKey(kind, slot, id);
@@ -66,14 +70,15 @@ export function buyItem(kind, slot, id) {
 }
 export function equip(kind, slot, id) { if (!owns(itemKey(kind, slot, id))) return false; P.data.look[kind][slot] = id; save(); return true; }
 export function buyTool(t) { const it = TOOLS[t]; if (!it || P.data.coins < it.price) return false; P.data.coins -= it.price; P.data.inv[t]++; save(); return true; }
-export function setUse(t, on) { P.data.use[t] = !!on && P.data.inv[t] > 0; save(); }
-export function useItem(t) { if (P.data.inv[t] > 0) { P.data.inv[t]--; if (!P.data.inv[t]) P.data.use[t] = false; save(); } }
+export function setUse(t, on) { P.data.use[t] = !!on && have(t) > 0; save(); }
+export function useItem(t) { if (!isDev() && P.data.inv[t] > 0) { P.data.inv[t]--; if (!P.data.inv[t]) P.data.use[t] = false; save(); } }
 export function consume(used) {
+  if (isDev()) return;
   for (const t of Object.keys(TOOLS)) if (used?.[t] && P.data.inv[t] > 0) { P.data.inv[t]--; if (!P.data.inv[t]) P.data.use[t] = false; }
   save();
 }
 // What this player brings to a room: looks are always sent; tools only if they own one and switched it on.
-export const kit = () => ({ looks: P.data.look, tools: Object.fromEntries(Object.keys(TOOLS).map(t => [t, !!P.data.use[t] && P.data.inv[t] > 0])) });
+export const kit = () => ({ looks: P.data.look, tools: Object.fromEntries(Object.keys(TOOLS).map(t => [t, !!P.data.use[t] && have(t) > 0])) });
 
 export function rewardFor(r, pid) {
   if (r.teacherPid === pid) return { role: 'teacher', won: r.teacherWin, coins: Math.max(5, 10 + 10 * r.correct - 5 * r.wrong + (r.teacherWin ? 40 : 0)) };

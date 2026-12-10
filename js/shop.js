@@ -1,7 +1,8 @@
-import { SLOTS, TOOLS, itemKey, drawDesk } from './looks.js';
+import { SLOTS, TOOLS, itemKey, drawDesk, defaultLook } from './looks.js';
 import { person } from './render.js';
 import { icon } from './icons.js';
-import { P, onChange, owns, buyItem, equip, buyTool, setUse, history } from './profile.js';
+import { sfx } from './fx.js';
+import { P, onChange, have, owns, buyItem, equip, buyTool, setUse, history } from './profile.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
@@ -42,7 +43,7 @@ export const shopBack = () => back;
 function buyBtn(kind, slot, id, price, big) {
   const short = price - P.data.coins;
   return el('button', { className: 'buy' + (big ? ' big' : ''), disabled: short > 0, textContent: short > 0 ? `Need 🪙 ${short} more` : `Buy · 🪙 ${price}`,
-    onclick: e => { e.stopPropagation(); if (buyItem(kind, slot, id)) { tryOn = null; render(); } } });
+    onclick: e => { e.stopPropagation(); if (buyItem(kind, slot, id)) { sfx('buy'); tryOn = null; render(); } } });
 }
 function renderTry() {
   const t = $('#pvTry'); t.replaceChildren();
@@ -61,12 +62,12 @@ function render() {
   if (tab === 'tools') {
     const g = el('div', { className: 'tools' });
     for (const [id, t] of Object.entries(TOOLS)) {
-      const n = P.data.inv[id], use = P.data.use[id];
+      const n = have(id), use = P.data.use[id];
       const tog = el('label', { className: 'useTog' + (n ? '' : ' off') }, el('input', { type: 'checkbox', checked: use && n > 0, disabled: !n, onchange: e => setUse(id, e.target.checked) }), ` Bring one to my next game${t.role === 'teacher' ? ' (used if I\'m the teacher)' : t.role === 'cheater' ? ' (used if I\'m a cheater)' : ''}`);
       g.append(el('div', { className: 'tool' },
         el('div', { className: 'ticon' }, icon(id)),
-        el('div', { className: 'tmain' }, el('b', { textContent: t.name }), el('p', { textContent: t.desc }), el('div', { className: 'have', textContent: `You have ${n}` }), tog),
-        el('button', { className: 'primary', disabled: P.data.coins < t.price, textContent: `Buy · 🪙 ${t.price}`, onclick: () => buyTool(id) })));
+        el('div', { className: 'tmain' }, el('b', { textContent: t.name }), el('p', { textContent: t.desc }), el('div', { className: 'have', textContent: n === Infinity ? 'Unlimited (tester)' : `You have ${n}` }), tog),
+        el('button', { className: 'primary', disabled: P.data.coins < t.price, textContent: `Buy · 🪙 ${t.price}`, onclick: () => { if (buyTool(id)) sfx('buy'); } })));
     }
     body.append(g, el('p', { className: 'muted', textContent: 'Skates and binoculars last one exam. Drinks and smog are used up only when you use them mid-game. The host can switch tools off for a fair game.' }));
     return;
@@ -81,10 +82,10 @@ function render() {
       const price$ = trying ? buyBtn(kind, s.id, id, price) : el('span', { className: 'iprice', textContent: on ? 'Wearing' : have ? 'Owned' : `🪙 ${price}` });
       const card = el('div', { className: 'item' + (on ? ' on' : '') + (have ? ' have' : '') + (trying ? ' trying' : '') + (!have && P.data.coins < price ? ' poor' : ''), title: name, role: 'button', tabIndex: 0 },
         cv, el('span', { className: 'iname', textContent: name }), price$);
-      card.onclick = () => { pvKind = kind; if (have) { tryOn = null; equip(kind, s.id, id); } else { tryOn = trying ? null : { kind, slot: s.id, id, name, price }; } render(); };
+      card.onclick = () => { pvKind = kind; if (have) { tryOn = null; equip(kind, s.id, id); sfx('equip'); } else { tryOn = trying ? null : { kind, slot: s.id, id, name, price }; sfx('pop'); } render(); };
       card.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), card.click());
       grid.append(card);
-      requestAnimationFrame(() => preview(cv, kind, { ...P.data.look[kind], [s.id]: id }, s.id === 'desk' ? { desk: id } : {}));
+      requestAnimationFrame(() => preview(cv, kind, { ...defaultLook(kind), [s.id]: id }, s.id === 'desk' ? { desk: id } : {}));
     }
     body.append(el('h3', { textContent: s.name }), grid);
   }

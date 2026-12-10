@@ -28,6 +28,7 @@ export function person(ctx, s, time, me) {
   ctx.save(); ctx.translate(s.x, s.y + bob);
   if (me) { ctx.beginPath(); ctx.arc(0, 0, 0.42, 0, 2 * PI); ctx.strokeStyle = typeof me === 'string' ? me : '#fff'; ctx.lineWidth = typeof me === 'string' ? 0.09 : 0.06; ctx.stroke(); }
   if (s.flagged) { ctx.beginPath(); ctx.arc(0, 0, 0.46, 0, 2 * PI); ctx.strokeStyle = '#ff5468'; ctx.lineWidth = 0.08; ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(0.05, 0.08, 0.32, 0.3, 0, 0, 2 * PI); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fill();
   ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, 2 * PI); ctx.fillStyle = s.topper ? '#e9c443' : bodyColor(kind, s.look) || (s.teacher ? '#2f9e5b' : '#4f72c9'); ctx.fill();
   ctx.lineWidth = 0.03; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
   drawBody(ctx, kind, s.look, s.face);
@@ -55,11 +56,20 @@ export function draw(canvas, v, time) {
   ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 30; ctx.fillStyle = '#6b5236'; ctx.fillRect(0, 0, L.W, L.H); ctx.restore();
   ctx.strokeStyle = '#2e2216'; ctx.lineWidth = 0.18; ctx.strokeRect(-0.09, -0.09, L.W + 0.18, L.H + 0.18);
-  ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 0.03;
-  for (let y = 0.5; y < L.H; y += 0.5) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(L.W, y); ctx.stroke(); }
-  ctx.fillStyle = '#1f3d2b'; ctx.fillRect(1, 0, L.W - 2, BOARD);
+  for (let i = 0, y = 0; y < L.H; i++, y += 0.5) {
+    const h = ((i * 73) % 11) / 11; ctx.fillStyle = `rgba(${h > .5 ? '255,230,190' : '0,0,0'},${0.025 + (h % .5) * 0.06})`; ctx.fillRect(0, y, L.W, 0.5);
+    ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(0, y, L.W, 0.025);
+    for (let x = ((i * 37) % 7) * 0.55; x < L.W; x += 3.1 + ((i * 13 + x * 7) % 5) * 0.3) ctx.fillRect(x, y, 0.025, 0.5);
+  }
+  const vg = ctx.createRadialGradient(L.W / 2, L.H / 2, Math.min(L.W, L.H) * 0.3, L.W / 2, L.H / 2, Math.max(L.W, L.H) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, L.W, L.H);
+  ctx.fillStyle = '#1f3d2b'; ctx.fillRect(1, 0, L.W - 2, BOARD); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(1, BOARD - 0.06, L.W - 2, 0.06);
   const td = L.tdesk; ctx.fillStyle = '#4a321c'; ctx.fillRect(td.x, td.y, td.w, td.h);
-  for (const d of L.desks) { ctx.fillStyle = '#b08a5a'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.fillStyle = '#efe9dc'; ctx.fillRect(d.x + 0.4, d.y + 0.12, 0.4, 0.3); }
+  for (const d of L.desks) {
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(d.x + 0.06, d.y + 0.1, d.w, d.h);
+    ctx.fillStyle = '#b08a5a'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.fillStyle = '#c29b69'; ctx.fillRect(d.x, d.y, d.w, 0.07); ctx.fillStyle = '#8f6c42'; ctx.fillRect(d.x, d.y + d.h - 0.05, d.w, 0.05);
+    ctx.fillStyle = '#efe9dc'; ctx.fillRect(d.x + 0.4, d.y + 0.12, 0.4, 0.3); ctx.fillStyle = 'rgba(90,100,120,.35)'; for (let k = 0; k < 3; k++) ctx.fillRect(d.x + 0.45, d.y + 0.18 + k * 0.08, 0.28 - k * 0.05, 0.02);
+  }
   const T = v.teacher, rad = S.range * CELL;
   if (!teach) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); torch(ctx, T, S, rad, '70,230,120', 0.24, 0.3); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.55)'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.restore(); }
   if (v.seat) {
@@ -78,6 +88,15 @@ export function draw(canvas, v, time) {
   };
   if (!teach) for (const [x, y] of v.traps || []) trapAt(x, y, false, 0.55);
   for (const s of v.students) person(ctx, s, time, s.me && !v.out && ring);
+  if (v.copyFrom) {
+    const me = v.students.find(s => s.me);
+    if (me) {
+      const [sx, sy] = v.copyFrom; ctx.save(); ctx.setLineDash([0.08, 0.16]); ctx.lineDashOffset = -time * 1.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(me.x, me.y); ctx.strokeStyle = 'rgba(240,201,74,.75)'; ctx.lineWidth = 0.06; ctx.stroke(); ctx.restore();
+      for (let k = 0; k < 3; k++) { const f = (time * 0.9 + k / 3) % 1, px = sx + (me.x - sx) * f, py = sy + (me.y - sy) * f - sin(f * PI) * 0.35;
+        ctx.save(); ctx.translate(px, py); ctx.rotate(time * 3 + k); ctx.globalAlpha = sin(f * PI); ctx.fillStyle = '#fff8e0'; ctx.fillRect(-0.07, -0.09, 0.14, 0.18); ctx.restore(); }
+    }
+  }
   if (v.copyFrac > 0) {
     const me = v.students.find(s => s.me);
     if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, 0.55, -PI / 2, -PI / 2 + 2 * PI * min(1, v.copyFrac)); ctx.strokeStyle = '#f0c94a'; ctx.lineWidth = 0.1; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt'; }
@@ -118,6 +137,11 @@ export function draw(canvas, v, time) {
     else if (s.name) label(s.out ? `${s.name} ✓ left` : `${s.name} ${s.known}/${S.questions}`, s.x, s.y, s.out ? '#9fe8bd' : '#bcd0ff');
   }
   if (!teach) label(v.teacherName + ' (teacher)', T.x, T.y, '#8ef0b0');
+  for (const f of v.floats || []) {
+    const k = f.t / 1.4, px = cam.ox + f.x * cam.sc, py = cam.oy + (f.y - 0.9) * cam.sc - k * 50, sc = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - min(0.2, (k - 0.15));
+    ctx.save(); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.translate(px, py); ctx.scale(sc, sc);
+    ctx.font = `800 ${fs + 6}px Fredoka, system-ui, sans-serif`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(f.txt, 0, 0); ctx.fillStyle = '#ffe36e'; ctx.fillText(f.txt, 0, 0); ctx.restore();
+  }
   const me = v.prompt && v.students.find(s => s.me);
   if (me) {
     const px = cam.ox + me.x * cam.sc, py = cam.oy + (me.y - 0.42) * cam.sc - fs - 8 + sin(time * 4) * 2;
