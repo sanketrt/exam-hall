@@ -474,7 +474,7 @@ function useIt(item) {
 function v_items() {
   const v = app.view, bar = $('#itemBar'); bar.replaceChildren();
   if (!v) return;
-  for (const [id, key] of ['drink', 'smog', 'stun', 'trap'].map(id => [id, keyLabel(id)])) if (v.items[id]) bar.append(el('button', { className: 'itemBtn', title: `${TOOLS[id].name} (${key})`, onpointerdown: e => { e.preventDefault(); useIt(id); }, onclick: e => { if (e.detail === 0) useIt(id); } }, icon(id), el('span', { className: 'abL', textContent: { drink: 'Drink', smog: 'Smog', stun: 'Stun', trap: 'Trap' }[id] }), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
+  for (const [id, key] of ['drink', 'smog', 'stun', 'trap'].map(id => [id, keyLabel(id)])) if (v.items[id]) bar.append(el('button', { className: 'itemBtn slot-' + id, title: `${TOOLS[id].name} (${key})`, onpointerdown: e => { e.preventDefault(); useIt(id); }, onclick: e => { if (e.detail === 0) useIt(id); } }, icon(id), el('span', { className: 'abL', textContent: { drink: 'Drink', smog: 'Smog', stun: 'Stun', trap: 'Trap' }[id] }), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
 }
 function handInLeave() { if (confirm('Hand in your sheet and leave the hall? A stand-in will sit at your desk. You cannot come back in.')) { toHost({ type: 'leavehall' }); toast('Sheet handed in. You left the hall', 'g'); } }
 $('#leaveHallBtn').onpointerdown = e => { e.preventDefault(); handInLeave(); }; $('#leaveHallBtn').onclick = e => { if (e.detail === 0) handInLeave(); };

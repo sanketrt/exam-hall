@@ -600,3 +600,15 @@ body:not(.touch) #handinBtn .abL,body:not(.touch) #leaveHallBtn .abL{font:inheri
 .adminAmt{width:90px;padding:6px 8px}.adminNote{flex:1;min-width:0;padding:6px 10px}
 #game .itemBtn,#leaveHallBtn,#handinBtn{touch-action:none;user-select:none;-webkit-user-select:none}
 #game .itemBtn *{pointer-events:none}
+/* phone: every action button lives on the right, fanned around the big Copy / Hand in button (left half is joystick only) */
+.touch .itemBar{position:absolute;top:auto;right:76px;bottom:82px;width:0;height:0;display:block;z-index:4}
+.touch .itemBar .itemBtn{position:absolute;left:-30px;top:-30px;width:60px;height:60px}
+.touch .itemBar .slot-drink{transform:translate(-92px,-4px)}
+.touch .itemBar .slot-smog,.touch .itemBar .slot-trap{transform:translate(-70px,-76px)}
+.touch .itemBar .slot-stun{transform:translate(0,-104px)}
+.touch #joyZone{width:44%}
+.touch #leaveHallBtn{right:24px;bottom:236px;width:96px;height:96px}
+.touch .fxBar{bottom:auto;top:160px;right:10px}
+body.touch[data-screen=game] #toasts{top:218px;bottom:auto}
+@media(max-width:420px){header{padding:0 8px;gap:4px}.hright{gap:4px}.hright .hnav{margin:0}.nav{padding:6px 5px;font-size:15px}.nav.sq{padding:6px 6px}.coins{padding:4px 9px;font-size:14px}#acctBtn{padding:6px 9px;font-size:13px}.logo{width:30px;height:30px}}
+@media(max-width:340px){.hnav .nav .ni{font-size:14px}.nav{padding:6px 3px}#acctBtn{padding:5px 7px;font-size:12px}}
