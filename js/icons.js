@@ -1,0 +1,41 @@
+// Hand-drawn item icons (viewBox 0 0 48 48).
+const svg = body => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" class="ico">${body}</svg>`;
+export const ICONS = {
+  skates: svg(`
+    <path d="M12 6h13c2 0 3 1 3 3v13l9 3c3 1 5 3 5 6v3H8V9c0-2 2-3 4-3z" fill="#e8517a"/>
+    <path d="M12 6h13c2 0 3 1 3 3v4H8V9c0-2 2-3 4-3z" fill="#f7f2ea"/>
+    <path d="M15 17l6-2M15 22l7-2M15 27l8-2" stroke="#f7f2ea" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="7" y="33" width="36" height="4" rx="2" fill="#3b3f48"/>
+    <circle cx="14" cy="40" r="5" fill="#f0c94a" stroke="#3b3f48" stroke-width="2"/><circle cx="35" cy="40" r="5" fill="#f0c94a" stroke="#3b3f48" stroke-width="2"/>`),
+  drink: svg(`
+    <path d="M14 7h20l2 4v28l-2 4H14l-2-4V11z" fill="#2c6be0"/>
+    <path d="M14 7h20l2 4H12z" fill="#c9d2de"/><rect x="21" y="4" width="8" height="3" rx="1.2" fill="#9aa5b4"/>
+    <path d="M12 39h24l-2 4H14z" fill="#c9d2de"/>
+    <path d="M12 11h3v28h-3z" fill="#fff" opacity=".2"/>
+    <path d="M27 13l-8 13h6l-3 11 9-14h-6l3-10z" fill="#ffe14a" stroke="#1d3f8a" stroke-width="1.2" stroke-linejoin="round"/>`),
+  smog: svg(`
+    <circle cx="33" cy="10" r="6" fill="#b9bcc4"/><circle cx="40" cy="15" r="5" fill="#c9ccd3"/><circle cx="27" cy="6" r="4" fill="#d4d6dc"/>
+    <rect x="12" y="15" width="18" height="29" rx="6" fill="#4d6b3c"/>
+    <path d="M12 23h18M12 30h18M12 37h18" stroke="#3a5230" stroke-width="2"/>
+    <rect x="15" y="11" width="12" height="6" rx="1.5" fill="#8a9099"/>
+    <path d="M27 13h5l3 9" stroke="#8a9099" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="13" cy="12" r="3.5" fill="none" stroke="#f0c94a" stroke-width="2"/>
+    <rect x="16" y="18" width="3" height="22" rx="1.5" fill="#fff" opacity=".15"/>`),
+  binoculars: svg(`
+    <rect x="19" y="14" width="10" height="9" rx="2" fill="#4a505a"/>
+    <path d="M8 18c0-3 2-5 5-5h4c2 0 3 1 3 3v22H6V24z" fill="#2b2f36"/>
+    <path d="M40 18c0-3-2-5-5-5h-4c-2 0-3 1-3 3v22h14V24z" fill="#2b2f36"/>
+    <rect x="11" y="8" width="7" height="7" rx="1.5" fill="#4a505a"/><rect x="30" y="8" width="7" height="7" rx="1.5" fill="#4a505a"/>
+    <circle cx="13" cy="38" r="7.5" fill="#2b2f36"/><circle cx="35" cy="38" r="7.5" fill="#2b2f36"/>
+    <circle cx="13" cy="38" r="5" fill="#5fb7ff"/><circle cx="35" cy="38" r="5" fill="#5fb7ff"/>
+    <circle cx="11.5" cy="36.5" r="1.7" fill="#fff" opacity=".8"/><circle cx="33.5" cy="36.5" r="1.7" fill="#fff" opacity=".8"/>`),
+  trap: svg(`
+    <rect x="3" y="18" width="42" height="22" rx="3" fill="#c9965a"/>
+    <rect x="3" y="35" width="42" height="5" rx="2" fill="#a87a44"/>
+    <path d="M9 24h30M9 32h30" stroke="#9a6d3a" stroke-width="1" opacity=".5"/>
+    <rect x="8" y="21" width="32" height="14" rx="2" fill="none" stroke="#c2c7cf" stroke-width="2.6"/>
+    <path d="M24 21v14" stroke="#c2c7cf" stroke-width="2.6"/>
+    <circle cx="24" cy="28" r="3" fill="none" stroke="#8a9099" stroke-width="2"/>
+    <path d="M30 13l12 6-12 3z" fill="#ffd34a"/><circle cx="34" cy="17" r="1.2" fill="#e0a92a"/><circle cx="37.5" cy="19" r="0.9" fill="#e0a92a"/>`),
+};
+export const icon = (id, cls = '') => { const s = document.createElement('span'); s.className = 'icw ' + cls; s.innerHTML = ICONS[id] || ''; return s; };

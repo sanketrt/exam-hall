@@ -3,10 +3,10 @@ import { FREE, TOOLS, SLOTS, itemKey, defaultLook, cleanLook } from './looks.js'
 
 const FB = '10.12.2', START_COINS = 100, LKEY = 'examhall-profile', HKEY = 'examhall-history';
 export const configured = !!cfg;
-const blank = () => ({ coins: START_COINS, inv: { skates: 0, binoculars: 0 }, owned: [...FREE], look: { student: defaultLook('student'), teacher: defaultLook('teacher') }, use: { skates: false, binoculars: false }, stats: { games: 0, passes: 0, caught: 0, teacherGames: 0, teacherWins: 0, coinsEarned: 0 } });
+const blank = () => ({ coins: START_COINS, inv: Object.fromEntries(Object.keys(TOOLS).map(t => [t, 0])), owned: [...FREE], look: { student: defaultLook('student'), teacher: defaultLook('teacher') }, use: Object.fromEntries(Object.keys(TOOLS).map(t => [t, false])), stats: { games: 0, passes: 0, caught: 0, teacherGames: 0, teacherWins: 0, coinsEarned: 0 } });
 function normalize(d) {
   const b = blank(), o = { ...b, ...d };
-  o.inv = { ...b.inv, ...d?.inv }; o.stats = { ...b.stats, ...d?.stats }; o.use = { ...b.use, ...d?.use };
+  o.inv = { ...b.inv, ...d?.inv }; for (const t in o.inv) o.inv[t] = Math.max(0, Math.floor(Number(o.inv[t]) || 0)); o.stats = { ...b.stats, ...d?.stats }; o.use = { ...b.use, ...d?.use };
   o.owned = [...new Set([...FREE, ...(Array.isArray(d?.owned) ? d.owned : [])])];
   o.look = { student: cleanLook('student', d?.look?.student), teacher: cleanLook('teacher', d?.look?.teacher) };
   for (const k of ['student', 'teacher']) for (const s of SLOTS[k]) if (!o.owned.includes(itemKey(k, s.id, o.look[k][s.id]))) o.look[k][s.id] = defaultLook(k)[s.id];
@@ -67,12 +67,13 @@ export function buyItem(kind, slot, id) {
 export function equip(kind, slot, id) { if (!owns(itemKey(kind, slot, id))) return false; P.data.look[kind][slot] = id; save(); return true; }
 export function buyTool(t) { const it = TOOLS[t]; if (!it || P.data.coins < it.price) return false; P.data.coins -= it.price; P.data.inv[t]++; save(); return true; }
 export function setUse(t, on) { P.data.use[t] = !!on && P.data.inv[t] > 0; save(); }
+export function useItem(t) { if (P.data.inv[t] > 0) { P.data.inv[t]--; if (!P.data.inv[t]) P.data.use[t] = false; save(); } }
 export function consume(used) {
   for (const t of Object.keys(TOOLS)) if (used?.[t] && P.data.inv[t] > 0) { P.data.inv[t]--; if (!P.data.inv[t]) P.data.use[t] = false; }
   save();
 }
 // What this player brings to a room: looks are always sent; tools only if they own one and switched it on.
-export const kit = () => ({ looks: P.data.look, tools: { skates: P.data.use.skates && P.data.inv.skates > 0, binoculars: P.data.use.binoculars && P.data.inv.binoculars > 0 } });
+export const kit = () => ({ looks: P.data.look, tools: Object.fromEntries(Object.keys(TOOLS).map(t => [t, !!P.data.use[t] && P.data.inv[t] > 0])) });
 
 export function rewardFor(r, pid) {
   if (r.teacherPid === pid) return { role: 'teacher', won: r.teacherWin, coins: Math.max(5, 10 + 10 * r.correct - 5 * r.wrong + (r.teacherWin ? 40 : 0)) };

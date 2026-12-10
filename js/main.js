@@ -1,8 +1,9 @@
 import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPEED, CELL, angDiff } from './sim.js';
 import * as net from './net.js';
 import { draw, toWorld } from './render.js';
-import { TOOLS, SKATE_MUL, BINO_RANGE, cleanLook, randomLook } from './looks.js';
-import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, recordGame, setUse } from './profile.js';
+import { icon } from './icons.js';
+import { TOOLS, BINO_RANGE, DRINK_MUL, SMOG_RANGE, TRAP_N, trapSpotOk, cleanLook, randomLook } from './looks.js';
+import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse } from './profile.js';
 import { openShop, shopBack, openHistory } from './shop.js';
 
 const $ = s => document.querySelector(s);
@@ -49,7 +50,7 @@ function hostMsg(pid, m) {
     p.noTeach = !p.noTeach;
     if (p.noTeach && H.teacher === pid) { H.teacher = null; fixTeacher(); }
     broadcastLobby();
-  } else if (H.game && H.inGame.has(pid) && ['in', 'flag', 'handin', 'leavehall'].includes(m.type)) H.game.input(pid, m);
+  } else if (H.game && H.inGame.has(pid) && ['in', 'flag', 'handin', 'leavehall', 'use'].includes(m.type)) H.game.input(pid, m);
 }
 async function createRoom() {
   const name = cleanName($('#nameIn').value);
@@ -200,9 +201,10 @@ const keys = new Set(), joy = { x: 0, y: 0 };
 let copyHeld = false, copyLock = false, mouse = null, cam = null, lastRender = [];
 function startView(m) {
   const L = makeLayout(m.rows, m.cols);
-  app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, speed: m.you.speed || SPEED, tlook: m.tlook, looks: new Map((m.looks || []).map(l => [l[0], l[3]])), deskItems: (m.looks || []).filter(l => l[3].desk !== 'none').map(l => [l[1], l[2], l[3].desk]), snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
+  app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, speed: m.you.speed || (m.role === 'teacher' ? TSPEED : SPEED), items: { ...m.items }, tlook: m.tlook, looks: new Map((m.looks || []).map(l => [l[0], l[3]])), deskItems: (m.looks || []).filter(l => l[3].desk !== 'none').map(l => [l[1], l[2], l[3].desk]), snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
-  setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); }, 600);
+  setTimeout(() => { if (m.bino) toast(m.role === 'teacher' ? `🔭 Binoculars on: your torch reaches ${BINO_RANGE} desks further` : `🔭 The teacher brought binoculars: their torch reaches ${BINO_RANGE} desks further`, m.role === 'teacher' ? 'g' : 'r'); if (m.used?.skates) toast('🛼 Skates on: you move 30% faster', 'g'); if (m.items?.drink) toast(`⚡ Energy drink ready: press ${touch ? 'its button' : 'F'}`, 'y'); if (m.items?.smog) toast(`💨 Smog grenade ready: press ${touch ? 'its button' : 'G'}`, 'y'); if (m.items?.trap) toast(`🪤 ${TRAP_N} traps ready: press ${touch ? 'its button' : 'T'} in an aisle to drop one`, 'y'); }, 600);
+  v_items();
   keys.clear(); copyHeld = false; setLock(false); hudKey = ''; $('#leaveHallBtn').hidden = true; $('#outBanner').hidden = true; cb.style.visibility = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
   consume(m.used);
   const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
@@ -216,8 +218,20 @@ function startView(m) {
   clearTimeout(startView.t); startView.t = setTimeout(() => $('#intro').hidden = true, 7000);
 }
 $('#introBtn').onclick = () => $('#intro').hidden = true;
-function toast(txt, cls = '') { const t = el('div', { className: 'toast ' + cls, textContent: txt }); $('#toasts').append(t); setTimeout(() => t.remove(), 2300); }
-function onSnap(m) { app.view.snap = m; }
+const TOAST_ICON = { '🔭': 'binoculars', '🛼': 'skates', '⚡': 'drink', '💨': 'smog', '🪤': 'trap' };
+function toast(txt, cls = '') { const ic = Object.keys(TOAST_ICON).find(e => txt.startsWith(e)); const t = el('div', { className: 'toast ' + cls }); if (ic) { t.append(icon(TOAST_ICON[ic]), txt.slice(ic.length).trim()); } else t.textContent = txt; $('#toasts').append(t); setTimeout(() => t.remove(), 2300); }
+function onSnap(m) {
+  const v = app.view, p = v.snap || {};
+  if (m.smog > 0 && !(p.smog > 0)) toast(v.role === 'teacher' ? '💨 Smog! You can barely see for a few seconds' : '💨 Smog! The teacher is half blind: move now', v.role === 'teacher' ? 'r' : 'g');
+  if (m.trapped > 0 && !(p.trapped > 0)) { toast('🪤 Trapped! Stuck for a moment, and the teacher heard it', 'r'); beep(220); }
+  if (v.role === 'teacher' && (m.alarms?.length || 0) > (p.alarms?.length || 0)) { toast('🪤 Snap! Someone stepped in a trap', 'g'); beep(880); }
+  else if (v.role !== 'teacher' && !(m.trapped > 0) && (m.alarms?.length || 0) > (p.alarms?.length || 0)) toast('🪤 Someone got caught in a trap', 'y');
+  if (m.items) {
+    for (const k of ['drink', 'smog']) if (v.items[k] && !m.items[k]) useItem(k);
+    if (JSON.stringify(m.items) !== JSON.stringify(v.items)) { v.items = { ...m.items }; v_items(); }
+  }
+  app.view.snap = m;
+}
 const lerpA = (a, b, k) => a + angDiff(b, a) * k;
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -229,7 +243,8 @@ function frame(ts) {
   const teach = v.role === 'teacher', me = v.me, ox = me.x, oy = me.y;
   v.out = !teach && !!v.snap?.me?.out;
   if (v.out) { dx = dy = 0; me.x = v.seat.x; me.y = v.seat.y; if (copyLock) setLock(false); }
-  if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, teach ? TSPEED : v.speed, dt);
+  if (!teach && v.snap?.trapped > 0) { dx = dy = 0; const e = v.snap.st.find(e => e[0] === v.myNum); if (e) { me.x = e[1]; me.y = e[2]; } }
+  if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, v.speed * (v.snap?.boost > 0 ? DRINK_MUL : 1), dt);
   if (!teach && v.seat) {
     const sx = v.seat.x - me.x, sy = v.seat.y - me.y, sd = Math.hypot(sx, sy), im = Math.hypot(dx, dy);
     if (sd > 0.002 && sd < 0.9 && (im < 0.05 || (dx * sx + dy * sy) / (im * sd) > 0.7)) {
@@ -241,7 +256,7 @@ function frame(ts) {
   if (v.walking && copyLock) setLock(false);
   if (teach && mouse && cam) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
   if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has(' ') }); }
-  const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set();
+  const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set(), vs = snap?.smog > 0 ? { ...v.S, range: Math.min(v.S.range, SMOG_RANGE) } : v.S;
   if (snap) {
     for (const e of snap.st) {
       const [num, x, y, face, bits, name, known, out] = e; seen.add(num);
@@ -249,7 +264,7 @@ function frame(ts) {
       if (!d) { d = { x, y, face }; v.disp.set(num, d); }
       d.x += (x - d.x) * k; d.y += (y - d.y) * k; d.face = lerpA(d.face, face, k);
       const mine = num === v.myNum;
-      if (teach && !sees(me, d.x, d.y, v.S, 1, 0.3)) continue;
+      if (teach && !sees(me, d.x, d.y, vs, 1, 0.3)) continue;
       students.push({ num, x: mine ? me.x : d.x, y: mine ? me.y : d.y, face: d.face, walking: mine ? v.walking : !!(bits & 1), copying: !!(bits & 2), writing: !!(bits & 4), topper: !!(bits & 8), flagged: !!(bits & 16), name, known, out: !!out, me: mine, look: v.looks.get(num) });
     }
     for (const n of v.disp.keys()) if (!seen.has(n)) v.disp.delete(n);
@@ -259,14 +274,14 @@ function frame(ts) {
   v.danger = 0; v.prompt = null;
   if (!teach && snap && !v.out) {
     const T = v.teacher, d = Math.hypot(T.x - me.x, T.y - me.y);
-    v.danger = sees(T, me.x, me.y, v.S) ? 2 : sees(T, me.x, me.y, v.S, 25, CELL) || d < 3 ? 1 : 0;
+    v.danger = sees(T, me.x, me.y, vs) ? 2 : sees(T, me.x, me.y, vs, 25, CELL) || d < 3 ? 1 : 0;
     const sm = snap.me;
     if (sm.src == null && sm.near != null && sm.known < v.S.questions) v.prompt = touch ? 'Copy' : 'Space / E';
     cb.classList.toggle('ready', !!v.prompt || sm.src != null);
   }
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out }, ts / 1000);
+  cam = draw($('#cv'), { L: v.L, S: vs, smog: snap?.smog || 0, traps: snap?.traps, alarms: snap?.alarms, trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out }, ts / 1000);
   hud(v);
 }
 requestAnimationFrame(frame);
@@ -331,6 +346,9 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys.add(k);
   if (k === 'e' && !e.repeat && app.view?.role === 'cheater') setLock(!copyLock);
   if (k === 'h' && !e.repeat && app.view?.role === 'cheater' && !$('#leaveHallBtn').hidden) handInLeave();
+  if (k === 'f' && !e.repeat) useIt('drink');
+  if (k === 'g' && !e.repeat) useIt('smog');
+  if (k === 't' && !e.repeat) useIt('trap');
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -372,6 +390,25 @@ cb.addEventListener('pointerdown', e => { e.preventDefault(); cb.setPointerCaptu
 cb.addEventListener('pointerup', () => { if (cbDown && performance.now() - cbDown < 250) setLock(true); cbDown = 0; setCopy(false); });
 for (const ev of ['pointercancel', 'lostpointercapture']) cb.addEventListener(ev, () => setCopy(false));
 cb.addEventListener('contextmenu', e => e.preventDefault());
+function useIt(item) {
+  const v = app.view;
+  if (!v || !v.items[item] || (v.out && item !== 'smog')) return;
+  if (item === 'smog' && v.snap?.smog > 0) { toast('Smog is already in the air', 'y'); return; }
+  if (item === 'trap') {
+    const me = v.me;
+    if (!trapSpotOk(v.L, me.x, me.y) || (v.snap?.traps || []).some(([x, y]) => Math.hypot(x - me.x, y - me.y) < 0.8)) { toast('Drop traps in an aisle, away from desks and other traps', 'y'); return; }
+    toHost({ type: 'use', item }); toast(`🪤 Trap set (${v.items.trap - 1} left)`, 'g'); return;
+  }
+  toHost({ type: 'use', item });
+  toast(item === 'drink' ? '⚡ Glug glug: sprint for 6 seconds!' : '💨 Smog thrown! The teacher can barely see', 'g');
+}
+let actx = null;
+function beep(f) { try { actx ||= new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.setValueAtTime(0.06, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.35); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.35); } catch {} }
+function v_items() {
+  const v = app.view, bar = $('#itemBar'); bar.replaceChildren();
+  if (!v) return;
+  for (const [id, key] of [['drink', 'F'], ['smog', 'G'], ['trap', 'T']]) if (v.items[id]) bar.append(el('button', { className: 'itemBtn', title: `${TOOLS[id].name} (${key})`, onclick: () => useIt(id) }, icon(id), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
+}
 function handInLeave() { if (confirm('Hand in your sheet and leave the hall? A stand-in will sit at your desk. You cannot come back in.')) { toHost({ type: 'leavehall' }); toast('Sheet handed in. You left the hall', 'g'); } }
 $('#leaveHallBtn').onclick = handInLeave;
 $('#handinBtn').onclick = () => { if (confirm('Hand in your list now? This ends the exam.')) toHost({ type: 'handin' }); };
@@ -435,7 +472,7 @@ function showResults(r) {
 /* ---------------- profile, shop, account ---------------- */
 function cleanKit(m) {
   const t = m?.tools || {};
-  return { looks: { student: cleanLook('student', m?.looks?.student), teacher: cleanLook('teacher', m?.looks?.teacher) }, tools: { skates: !!t.skates, binoculars: !!t.binoculars } };
+  return { looks: { student: cleanLook('student', m?.looks?.student), teacher: cleanLook('teacher', m?.looks?.teacher) }, tools: Object.fromEntries(Object.keys(TOOLS).map(k => [k, !!t[k]])) };
 }
 function renderKit(S) {
   const k = $('#kit'); k.replaceChildren();
@@ -444,7 +481,7 @@ function renderKit(S) {
     const n = P.data.inv[id], on = P.data.use[id] && n > 0;
     row.append(el('label', { className: 'kitTool' + (on && S.tools ? ' on' : '') + (!n || !S.tools ? ' off' : ''), title: t.desc },
       el('input', { type: 'checkbox', checked: on, disabled: !n || !S.tools, onchange: e => setUse(id, e.target.checked) }),
-      `${t.icon} ${t.name} ×${n}`));
+      icon(id), `${t.name} ×${n}`));
   }
   row.append(el('button', { className: 'small', textContent: '🛍️ Shop & looks', onclick: () => { show('shop'); openShop('lobby'); } }));
   k.append(row);

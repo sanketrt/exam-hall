@@ -1,5 +1,5 @@
 import { CELL, BOARD } from './sim.js';
-import { bodyColor, drawHead, drawBody, drawDesk } from './looks.js';
+import { bodyColor, drawHead, drawBody, drawDesk, SMOG_SECS as SMOG_T } from './looks.js';
 const { PI, cos, sin, max, min } = Math;
 let dark = null;
 
@@ -70,6 +70,13 @@ export function draw(canvas, v, time) {
   }
   const ring = v.danger === 2 ? `rgba(255,77,94,${0.7 + 0.3 * sin(time * 12)})` : v.danger === 1 ? '#ffb347' : true;
   for (const [x, y, item] of v.deskItems || []) drawDesk(ctx, item, x, y);
+  const trapAt = (x, y, shut, a) => {
+    ctx.save(); ctx.translate(x, y); ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.arc(0, 0, 0.32, 0, 2 * PI); ctx.fillStyle = 'rgba(40,40,44,.75)'; ctx.fill(); ctx.lineWidth = 0.05; ctx.strokeStyle = '#a7adb7'; ctx.stroke();
+    for (let i = 0; i < 10; i++) { const an = i * PI / 5, r1 = shut ? 0.1 : 0.2; ctx.beginPath(); ctx.moveTo(cos(an) * 0.3, sin(an) * 0.3); ctx.lineTo(cos(an + 0.3) * r1, sin(an + 0.3) * r1); ctx.stroke(); }
+    ctx.restore();
+  };
+  if (!teach) for (const [x, y] of v.traps || []) trapAt(x, y, false, 0.55);
   for (const s of v.students) person(ctx, s, time, s.me && !v.out && ring);
   if (v.copyFrac > 0) {
     const me = v.students.find(s => s.me);
@@ -88,12 +95,26 @@ export function draw(canvas, v, time) {
     ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.12)'; ctx.lineWidth = 0.04; ctx.stroke(); ctx.restore();
   }
+  if (v.smog > 0) {
+    const a = min(1, v.smog / 0.6, (SMOG_T - v.smog + 0.2) / 0.6) * (teach ? 0.75 : 0.55);
+    for (let i = 0; i < 14; i++) {
+      const ang = i * 2.4 + time * 0.4 * (i % 2 ? 1 : -1), r = 0.4 + (i % 5) * 0.45 + sin(time * 1.3 + i) * 0.2;
+      ctx.beginPath(); ctx.arc(T.x + cos(ang) * r, T.y + sin(ang) * r * 0.8, 0.9 + (i % 3) * 0.35, 0, 2 * PI); ctx.fillStyle = `rgba(185,188,196,${a * 0.35})`; ctx.fill();
+    }
+    if (teach) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(150,152,160,${a * 0.35})`; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
+  }
+  if (teach) for (const [x, y] of v.traps || []) trapAt(x, y, false, 0.8);
+  for (const [x, y, rem] of v.alarms || []) {
+    const ph = (time * 2.2) % 1;
+    ctx.beginPath(); ctx.arc(x, y, 0.5 + ph * 1.6, 0, 2 * PI); ctx.strokeStyle = `rgba(255,84,104,${(1 - ph) * 0.9})`; ctx.lineWidth = 0.12; ctx.stroke();
+    trapAt(x, y, true, min(1, rem));
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const fs = max(10, min(14, cam.sc * 0.32)); ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   const label = (txt, x, y, col) => { const px = cam.ox + x * cam.sc, py = cam.oy + (y - 0.42) * cam.sc; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(txt, px, py); ctx.fillStyle = col; ctx.fillText(txt, px, py); };
   for (const s of v.students) {
     if (teach) label('#' + s.num, s.x, s.y, s.flagged ? '#ff7a88' : '#e6e6e6');
-    else if (s.me) label(v.out ? 'your stand-in' : 'you', s.x, s.y, v.out ? '#9fe8bd' : '#fff');
+    else if (s.me) label(v.out ? 'your stand-in' : v.trapped > 0 ? `TRAPPED ${v.trapped.toFixed(1)}s` : 'you', s.x, s.y, v.out ? '#9fe8bd' : v.trapped > 0 ? '#ff7a88' : '#fff');
     else if (s.name) label(s.out ? `${s.name} ✓ left` : `${s.name} ${s.known}/${S.questions}`, s.x, s.y, s.out ? '#9fe8bd' : '#bcd0ff');
   }
   if (!teach) label(v.teacherName + ' (teacher)', T.x, T.y, '#8ef0b0');

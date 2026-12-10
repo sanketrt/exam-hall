@@ -361,3 +361,17 @@ figure.wide{margin-top:18px}
 .pvTry{min-height:62px;display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:10px}
 .tryRow{display:flex;gap:8px;align-items:center}
 @media(max-width:800px){.pvCard{position:sticky;top:56px;z-index:5;display:grid;grid-template-columns:120px 1fr;gap:4px 12px;text-align:left;align-items:center}#pv{width:120px;height:120px;grid-row:span 3;margin:0}.pvTry{align-items:flex-start;min-height:0;margin:0}.pvCard p{display:none}}
+.itemBar{position:absolute;right:14px;bottom:14px;display:flex;gap:8px;z-index:4}
+.itemBtn{position:relative;font-size:26px;width:56px;height:56px;border-radius:16px;background:rgba(24,27,32,.92);border:1px solid #3a414c;display:grid;place-items:center;padding:0;animation:pop .3s ease}
+.itemBtn:hover{border-color:var(--yel)}
+.itemBtn kbd{position:absolute;right:3px;bottom:2px;font-size:10px;font-weight:800;color:var(--dim);font-family:inherit}
+.touch .itemBar{bottom:auto;top:160px;right:10px;flex-direction:column}
+.touch .itemBtn kbd{display:none}
+.itemBtn .cnt{position:absolute;left:3px;top:1px;font-size:11px;font-weight:800;color:var(--yel)}
+.icw{display:inline-grid;place-items:center;width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
+.icw svg{width:100%;height:100%;display:block}
+.ticon .icw{width:46px;height:46px}
+.itemBtn .icw{width:34px;height:34px}
+.kitTool .icw{width:20px;height:20px}
+.toast .icw{width:22px;height:22px;margin-right:6px}
+.toast{display:flex;align-items:center}

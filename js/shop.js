@@ -1,5 +1,6 @@
 import { SLOTS, TOOLS, itemKey, drawDesk } from './looks.js';
 import { person } from './render.js';
+import { icon } from './icons.js';
 import { P, onChange, owns, buyItem, equip, buyTool, setUse, history } from './profile.js';
 
 const $ = s => document.querySelector(s);
@@ -61,13 +62,13 @@ function render() {
     const g = el('div', { className: 'tools' });
     for (const [id, t] of Object.entries(TOOLS)) {
       const n = P.data.inv[id], use = P.data.use[id];
-      const tog = el('label', { className: 'useTog' + (n ? '' : ' off') }, el('input', { type: 'checkbox', checked: use && n > 0, disabled: !n, onchange: e => setUse(id, e.target.checked) }), ` Use one next game${t.role === 'teacher' ? ' if I\'m the teacher' : ' if I\'m a cheater'}`);
+      const tog = el('label', { className: 'useTog' + (n ? '' : ' off') }, el('input', { type: 'checkbox', checked: use && n > 0, disabled: !n, onchange: e => setUse(id, e.target.checked) }), ` Bring one to my next game${t.role === 'teacher' ? ' (used if I\'m the teacher)' : t.role === 'cheater' ? ' (used if I\'m a cheater)' : ''}`);
       g.append(el('div', { className: 'tool' },
-        el('div', { className: 'ticon', textContent: t.icon }),
+        el('div', { className: 'ticon' }, icon(id)),
         el('div', { className: 'tmain' }, el('b', { textContent: t.name }), el('p', { textContent: t.desc }), el('div', { className: 'have', textContent: `You have ${n}` }), tog),
         el('button', { className: 'primary', disabled: P.data.coins < t.price, textContent: `Buy · 🪙 ${t.price}`, onclick: () => buyTool(id) })));
     }
-    body.append(g, el('p', { className: 'muted', textContent: 'Tools are used up after one exam, and only if you get the right role. The host can switch tools off for a fair game.' }));
+    body.append(g, el('p', { className: 'muted', textContent: 'Skates and binoculars last one exam. Drinks and smog are used up only when you use them mid-game. The host can switch tools off for a fair game.' }));
     return;
   }
   const kind = tab;
