@@ -24,7 +24,7 @@ function cone(ctx, T, S, rad, w = 1) {
 function person(ctx, s, time, me) {
   const bob = s.walking ? sin(time * 14 + s.num) * 0.03 : 0;
   ctx.save(); ctx.translate(s.x, s.y + bob);
-  if (me) { ctx.beginPath(); ctx.arc(0, 0, 0.42, 0, 2 * PI); ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.06; ctx.stroke(); }
+  if (me) { ctx.beginPath(); ctx.arc(0, 0, 0.42, 0, 2 * PI); ctx.strokeStyle = typeof me === 'string' ? me : '#fff'; ctx.lineWidth = typeof me === 'string' ? 0.09 : 0.06; ctx.stroke(); }
   if (s.flagged) { ctx.beginPath(); ctx.arc(0, 0, 0.46, 0, 2 * PI); ctx.strokeStyle = '#ff5468'; ctx.lineWidth = 0.08; ctx.stroke(); }
   ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, 2 * PI); ctx.fillStyle = s.topper ? '#e9c443' : s.teacher ? '#2f9e5b' : '#4f72c9'; ctx.fill();
   ctx.lineWidth = 0.03; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
@@ -64,7 +64,8 @@ export function draw(canvas, v, time) {
     ctx.beginPath(); ctx.arc(v.seat.x, v.seat.y, 0.42, 0, 2 * PI); ctx.strokeStyle = away ? `rgba(240,201,74,${0.6 + 0.4 * sin(time * 5)})` : 'rgba(240,201,74,.5)'; ctx.lineWidth = 0.06; ctx.stroke();
     ctx.restore();
   }
-  for (const s of v.students) person(ctx, s, time, s.me);
+  const ring = v.danger === 2 ? `rgba(255,77,94,${0.7 + 0.3 * sin(time * 12)})` : v.danger === 1 ? '#ffb347' : true;
+  for (const s of v.students) person(ctx, s, time, s.me && ring);
   if (v.copyFrac > 0) {
     const me = v.students.find(s => s.me);
     if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, 0.55, -PI / 2, -PI / 2 + 2 * PI * min(1, v.copyFrac)); ctx.strokeStyle = '#f0c94a'; ctx.lineWidth = 0.1; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt'; }
@@ -91,5 +92,13 @@ export function draw(canvas, v, time) {
     else if (s.name) label(`${s.name} ${s.known}/${S.questions}`, s.x, s.y, '#bcd0ff');
   }
   if (!teach) label(v.teacherName + ' (teacher)', T.x, T.y, '#8ef0b0');
+  const me = v.prompt && v.students.find(s => s.me);
+  if (me) {
+    const px = cam.ox + me.x * cam.sc, py = cam.oy + (me.y - 0.42) * cam.sc - fs - 8 + sin(time * 4) * 2;
+    ctx.font = `700 ${fs}px system-ui, sans-serif`; const w = ctx.measureText(v.prompt).width + 18, h = fs + 10;
+    ctx.fillStyle = '#f0c94a'; ctx.beginPath(); ctx.roundRect(px - w / 2, py - h, w, h, h / 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py); ctx.lineTo(px, py + 5); ctx.fill();
+    ctx.fillStyle = '#17150c'; ctx.textBaseline = 'middle'; ctx.fillText(v.prompt, px, py - h / 2 + 1);
+  }
   return cam;
 }

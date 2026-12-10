@@ -13,7 +13,7 @@
 <body>
 <header>
   <span class="brand"><span class="logo">✎</span>Exam Hall</span>
-  <span id="roomTag" class="pill" hidden></span>
+  <div class="hright"><span id="roomTag" class="pill" hidden></span><button id="leaveBtn" class="small" hidden>Leave</button></div>
 </header>
 
 <section id="home" class="screen">
@@ -75,6 +75,7 @@
 
 <section id="game" class="screen">
   <canvas id="cv"></canvas>
+  <div id="danger"></div>
   <div id="hudTime" class="timer"></div>
   <div id="hud">
     <div id="hudRole"></div>
@@ -109,7 +110,7 @@
 <template id="howtoTpl">
   <div class="steps">
     <div class="step"><div class="ico">🎭</div><div><b>Roles.</b> One player is the <b>teacher</b>. Everyone else is a <b>cheater</b> hidden among NPC students. One NPC, the <b class="y">topper</b> (yellow), knows every answer.</div></div>
-    <div class="step"><div class="ico">✏️</div><div><b>Copy.</b> Cheaters see the whole room and the teacher's torch. Move with <kbd>WASD</kbd> or the joystick. Stand still next to someone who has an answer you lack and hold <kbd>Space</kbd> (or Copy). Progress is kept while you stay put.</div></div>
+    <div class="step"><div class="ico">✏️</div><div><b>Copy.</b> Cheaters see the whole room and the teacher's torch. Move with <kbd>WASD</kbd> or the joystick. Stand still next to someone who has an answer you lack and hold <kbd>Space</kbd> (or Copy), or press <kbd>E</kbd> (tap Copy) to keep copying hands-free until you move. Progress is kept while you stay put.</div></div>
     <div class="step"><div class="ico">🪑</div><div><b>Pass.</b> Have every answer, be <b>back in your own seat</b> when the bell rings, and stay off the teacher's list.</div></div>
     <div class="step"><div class="ico">🔦</div><div><b>Catch.</b> The teacher sees only inside the torch, and students appear as IDs. NPCs never move, so anyone <b>walking</b> or <b>copying</b> (head turned, pencil) is a cheater. Click a student to note them; click again to remove.</div></div>
     <div class="step"><div class="ico">🏁</div><div><b>Win.</b> The list holds as many names as there are cheaters and is handed in at the bell or with <b>Hand in</b>. The teacher wins by naming <b class="needTxt">60%</b> of the cheaters.</div></div>

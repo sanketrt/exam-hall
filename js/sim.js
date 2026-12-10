@@ -1,5 +1,5 @@
 export const CELL = 2, FRONT = 3, R = 0.28, SPEED = 3, TSPEED = 3.2, COPY_DIST = 2.2, BOARD = 0.35;
-export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 10, examMin: 5, angle: 70, range: 4, needPct: 60 };
+export const DEFAULTS = { auto: false, rows: 6, cols: 6, questions: 5, copySecs: 5, examMin: 5, angle: 70, range: 4, needPct: 60 };
 export const LIMITS = { rows: [2, 12], cols: [2, 12], questions: [1, 20], copySecs: [1, 120], examMin: [1, 30], angle: [10, 180], range: [1, 20], needPct: [1, 100] };
 const { PI, hypot, atan2, sin, cos, min, max, floor, ceil, abs, sqrt } = Math;
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -128,6 +128,7 @@ export class Grid {
 }
 
 function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const NPC_NAMES = 'Aarav Priya Rohan Meera Kabir Ananya Arjun Diya Ishaan Saanvi Vihaan Tara Neel Kiara Dev Riya Aditya Zoya Yash Nisha Omar Lena Hugo Mia Leo Ava Noah Zara Ethan Chloe Ravi Pooja Karan Sana Manav Isha Felix Nora Theo Ivy Sam Ruby Max Lily Jay Emma Owen Maya Luca Ella Kai Anya Reza Tanvi Vikram Aisha Rahul Neha Jonah Sofia Mateo Hana Ollie Grace Arnav Lara Milan Gia Rafael Ines Bruno Elif Kenji Yuna Dhruv Kavya Sid Asha Nikhil Rhea Tom Bea Ari Juno Cole Iris Abe Vera Ezra Nell Ben Amy Joe Kim Zane Fay Rex Liv Gus Uma'.split(' ');
 const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
 const newCheaterAI = r => ({ start: 2 + r() * 14, react: 0.1 + r() * 0.6, resume: 0.4 + r() * 1.5, mA: r() * 22, mR: 0.5 + r() * 1.5, seen: 0, clear: 9, frozen: false, path: null, goal: null, repath: 0, spd: 0.7 + r() * 0.3, caution: r() });
 const newTeacherAI = r => ({ walkT: 4 + r() * 6, path: [], phase: r() * 6, focus: null, focusT: 0, react: 0.9 + r() * 0.9, susp: new Map(), glance: 3 + r() * 4 });
@@ -145,6 +146,8 @@ export class Game {
     });
     cheaters.forEach((p, k) => { const s = this.students[k]; s.pid = p.pid; s.name = p.name; s.bot = !!p.bot; if (s.bot) s.ai = newCheaterAI(rnd); });
     this.students[cheaters.length].topper = true;
+    const taken = new Set(players.map(p => p.name)), names = shuffle(NPC_NAMES.filter(n => !taken.has(n)), rnd);
+    this.students.forEach((s, k) => { if (!s.pid) s.name = names[k % names.length]; });
     shuffle(this.students, rnd).forEach((s, i) => s.i = i);
     this.byPid = new Map(this.students.filter(s => s.pid).map(s => [s.pid, s]));
     this.byNum = new Map(this.students.map(s => [s.num, s]));
@@ -325,7 +328,7 @@ export class Game {
     if (isT) o.flags = this.flags;
     else if (me) {
       const src = me.copy && this.students[me.copy.src];
-      o.me = { known: me.known.size, copyT: me.prog ? r2(me.prog.t) : 0, src: src ? src.num : null, near: (src || this.findSource(me))?.num ?? null };
+      o.me = { known: me.known.size, kb: [...me.known].reduce((a, q) => a | (1 << q), 0), q: me.prog ? me.prog.q : -1, copyT: me.prog ? r2(me.prog.t) : 0, src: src ? src.num : null, near: (src || this.findSource(me))?.num ?? null, who: (o => o ? o.name + (o.topper ? ' (topper)' : '') : null)(src || this.findSource(me)) };
     }
     return o;
   }

@@ -1,4 +1,4 @@
-import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPEED, angDiff } from './sim.js';
+import { DEFAULTS, sanitize, roomSize, makeLayout, Game, step, sees, SPEED, TSPEED, CELL, angDiff } from './sim.js';
 import * as net from './net.js';
 import { draw, toWorld } from './render.js';
 
@@ -13,7 +13,7 @@ const app = { pid: null, isHost: false, conn: null, peer: null, code: null, lobb
 const H = { players: [], teacher: null, S: { ...DEFAULTS }, conns: new Map(), game: null, inGame: new Set(), nextPid: 1, loop: null, state: 'lobby' };
 
 function show(id) { app.screen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
-function setRoomTag(code) { const t = $('#roomTag'); t.hidden = false; t.replaceChildren('Room ', el('b', { textContent: code })); }
+function setRoomTag(code) { $('#leaveBtn').hidden = false; const t = $('#roomTag'); t.hidden = false; t.replaceChildren('Room ', el('b', { textContent: code })); }
 function homeMsg(txt, err) { const m = $('#homeMsg'); m.textContent = txt; m.classList.toggle('err', !!err); }
 const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const avatar = p => el('span', { className: 'av', textContent: p.bot ? '🤖' : p.name.slice(0, 1).toUpperCase(), style: `background:${p.bot ? '#2b3038' : `hsl(${hue(p.name)} 65% 68%)`}` });
@@ -108,6 +108,7 @@ function clientMsg(m) {
     case 'start': startView(m); break;
     case 'snap': if (app.view) onSnap(m); break;
     case 'end': app.view = null; showResults(m); break;
+    case 'closed': goHome('The host closed the room.'); break;
   }
 }
 async function joinRoom(code) {
@@ -117,7 +118,7 @@ async function joinRoom(code) {
   try {
     const { conn, peer } = await net.join(code, {
       onMsg: clientMsg,
-      onClose: () => { alert('The host closed the room.'); location.href = location.pathname; },
+      onClose: () => !app.leaving && goHome('The host closed the room.'),
     });
     Object.assign(app, { conn, peer, code, isHost: false });
     setRoomTag(code);
@@ -187,18 +188,18 @@ $('#backBtn').onclick = () => app.isHost && backToLobby();
 
 /* ---------------- game view ---------------- */
 const keys = new Set(), joy = { x: 0, y: 0 };
-let copyHeld = false, mouse = null, cam = null, lastRender = [];
+let copyHeld = false, copyLock = false, mouse = null, cam = null, lastRender = [];
 function startView(m) {
   const L = makeLayout(m.rows, m.cols);
   app.view = { L, S: m.S, role: m.role, me: { ...m.you }, myNum: m.you.num, seat: m.you.seat, snap: null, disp: new Map(), teacher: { x: L.W / 2, y: 1.9, aim: Math.PI / 2 }, teacherName: m.teacherName, cap: m.cap, need: m.need, lastSend: 0, walking: false };
   document.body.classList.toggle('teacher', m.role === 'teacher'); document.body.classList.toggle('cheater', m.role === 'cheater');
-  keys.clear(); copyHeld = false; hudKey = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
+  keys.clear(); copyHeld = false; setLock(false); hudKey = ''; app.view.prevKnown = 0; app.view.prevFlags = 0; show('game');
   const T = m.role === 'teacher', ctrl = touch ? 'the joystick' : 'WASD';
   $('#introRole').textContent = T ? 'You are the' : 'You are a';
   $('#introRole').style.color = T ? 'var(--grn)' : 'var(--yel)';
   $('#introSub').textContent = T ? 'Teacher 🔦' : `Cheater · #${m.you.num}`;
   const tips = T ? [`Walk with ${ctrl}; ${touch ? 'drag on the room' : 'aim with the mouse'} to point your torch.`, 'NPCs never move. Anyone walking, or copying with their head turned, is a cheater.', `${touch ? 'Tap' : 'Click'} a student to note their ID. You can list ${m.cap} and need ${m.need} right.`]
-    : [`Your seat is marked. Walk with ${ctrl}.`, `Stand next to the yellow topper (or a cheater with answers) and ${touch ? 'hold Copy' : 'hold Space'}.`, 'Stay out of the green torch, and be back in your seat at the bell.'];
+    : [`Your seat is marked. Walk with ${ctrl}.`, `Stand next to the yellow topper (or a cheater with answers) and ${touch ? 'hold Copy, or tap it to keep copying' : 'hold Space, or press E to keep copying hands-free'}.`, 'Stay out of the green torch, and be back in your seat at the bell.'];
   $('#introTips').replaceChildren(...tips.map(t => el('li', { textContent: t })));
   $('#intro').hidden = false;
   clearTimeout(startView.t); startView.t = setTimeout(() => $('#intro').hidden = true, 7000);
@@ -217,8 +218,9 @@ function frame(ts) {
   const teach = v.role === 'teacher', me = v.me, ox = me.x, oy = me.y;
   if (Math.hypot(dx, dy) > 0.05) [me.x, me.y] = step(v.L, me.x, me.y, dx, dy, teach ? TSPEED : SPEED, dt);
   v.walking = Math.hypot(me.x - ox, me.y - oy) > 1e-4;
+  if (v.walking && copyLock) setLock(false);
   if (teach && mouse && cam) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
-  if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || keys.has(' ') }); }
+  if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has(' ') }); }
   const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set();
   if (snap) {
     for (const e of snap.st) {
@@ -234,7 +236,17 @@ function frame(ts) {
     if (!teach) { const t = v.teacher; t.x += (snap.T.x - t.x) * k; t.y += (snap.T.y - t.y) * k; t.aim = lerpA(t.aim, snap.T.aim, k); }
   }
   lastRender = students;
-  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, seat: teach ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0 }, ts / 1000);
+  v.danger = 0; v.prompt = null;
+  if (!teach && snap) {
+    const T = v.teacher, d = Math.hypot(T.x - me.x, T.y - me.y);
+    v.danger = sees(T, me.x, me.y, v.S) ? 2 : sees(T, me.x, me.y, v.S, 25, CELL) || d < 3 ? 1 : 0;
+    const sm = snap.me;
+    if (sm.src == null && sm.near != null && sm.known < v.S.questions) v.prompt = touch ? 'Copy' : 'Space / E';
+    cb.classList.toggle('ready', !!v.prompt || sm.src != null);
+  }
+  const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
+  $('#hud').classList.toggle('seen', v.danger === 2);
+  cam = draw($('#cv'), { L: v.L, S: v.S, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, seat: teach ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt }, ts / 1000);
   hud(v);
 }
 requestAnimationFrame(frame);
@@ -263,18 +275,23 @@ function hud(v) {
     const me = s.me, Q = v.S.questions, seated = Math.hypot(v.me.x - v.seat.x, v.me.y - v.seat.y) < 0.5;
     if (me.known > v.prevKnown) toast(me.known >= Q ? 'All answers copied! Back to your seat' : `Copied answer ${me.known}/${Q}`, me.known >= Q ? 'g' : 'y');
     v.prevKnown = me.known;
-    const key = `C${me.known}${seated}`;
+    const frac = me.q >= 0 ? Math.round(me.copyT / v.S.copySecs * 50) : -1, key = `C${me.kb}|${me.q}|${frac}|${seated}`;
     if (key !== hudKey) {
       hudKey = key;
-      $('#hudRole').replaceChildren(el('span', { className: 'dot', style: 'background:var(--yel)' }), `Cheater #${v.myNum}`);
-      const ans = el('div', { className: 'ans' });
-      for (let i = 0; i < Q; i++) ans.append(el('i', { className: i < me.known ? 'on' : '' }));
-      ans.append(el('span', { textContent: `${me.known}/${Q} answers` }));
-      $('#hudInfo').replaceChildren(ans, el('span', { className: 'seat ' + (seated ? 'ok' : 'no'), textContent: seated ? 'In your seat' : 'Out of seat' }));
+      $('#hudRole').replaceChildren(el('span', { className: 'dot', style: 'background:var(--yel)' }), `Cheater #${v.myNum}`, el('span', { className: 'cnt', textContent: `${me.known}/${Q}` }));
+      const qs = el('div', { className: 'qs' });
+      for (let i = 0; i < Q; i++) {
+        const done = (me.kb >> i) & 1, cur = !done && i === me.q, w = done ? 100 : cur ? Math.min(100, me.copyT / v.S.copySecs * 100) : 0;
+        qs.append(el('div', { className: 'q' + (done ? ' done' : cur ? ' cur' : '') }, el('div', { className: 'm' }, el('i', { style: `width:${w.toFixed(1)}%` })), el('small', { textContent: 'Q' + (i + 1) })));
+      }
+      $('#hudInfo').replaceChildren(qs, el('span', { className: 'seat ' + (seated ? 'ok' : 'no'), textContent: seated ? 'In your seat' : 'Out of seat' }));
     }
-    hint = me.src != null ? `Copying from #${me.src}… don't move` : me.known >= Q ? (seated ? 'All answers. Stay put until the bell!' : 'All answers! Get back to your seat.')
-      : me.near != null ? `${touch ? 'Hold Copy' : 'Hold Space'} to copy from #${me.near}` : 'Find someone with an answer you lack. The topper is yellow.';
+    if (copyLock && me.known >= Q) setLock(false);
+    hint = me.src != null ? `Copying from ${me.who}… don't move${copyLock ? (touch ? ' (tap Copy to stop)' : ' (E to stop)') : ''}` : me.known >= Q ? (seated ? 'All answers. Stay put until the bell!' : 'All answers! Get back to your seat.')
+      : me.near != null ? (touch ? `Tap or hold Copy to copy from ${me.who}` : `Hold Space or press E to copy from ${me.who}`) : 'Find someone with an answer you lack. The topper is yellow.';
     if (s.t < 30 && !seated) { hint = 'The bell is coming: get back to your seat!'; warn = true; }
+    if (v.danger === 2) { hint = me.src != null || keys.has(' ') || copyHeld || copyLock ? '👁 The teacher is looking at you! Stop copying!' : '👁 The teacher can see you. Freeze!'; warn = true; }
+    else if (v.danger === 1 && !warn) { hint = '⚠ Teacher nearby. Careful…'; warn = true; }
   }
   const h = $('#hint'); h.textContent = hint; h.classList.toggle('warn', warn);
 }
@@ -284,6 +301,7 @@ const typing = e => e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
   if (typing(e) || app.screen !== 'game') return;
   const k = e.key.toLowerCase(); keys.add(k);
+  if (k === 'e' && !e.repeat && app.view?.role === 'cheater') setLock(!copyLock);
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -318,11 +336,28 @@ joyEl.addEventListener('pointermove', e => e.pointerId === joyId && joyMove(e));
 const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ''; };
 joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
 const cb = $('#copyBtn');
-const setCopy = on => { copyHeld = on; cb.classList.toggle('held', on); };
-cb.addEventListener('pointerdown', e => { e.preventDefault(); cb.setPointerCapture(e.pointerId); setCopy(true); });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) cb.addEventListener(ev, () => setCopy(false));
+const setCopy = on => { copyHeld = on; cb.classList.toggle('held', on || copyLock); };
+function setLock(on) { copyLock = on; cb.classList.toggle('held', on || copyHeld); cb.classList.toggle('locked', on); cb.textContent = on ? 'Stop' : 'Copy'; }
+let cbDown = 0;
+cb.addEventListener('pointerdown', e => { e.preventDefault(); cb.setPointerCapture(e.pointerId); cbDown = performance.now(); if (copyLock) { setLock(false); cbDown = 0; } else setCopy(true); });
+cb.addEventListener('pointerup', () => { if (cbDown && performance.now() - cbDown < 250) setLock(true); cbDown = 0; setCopy(false); });
+for (const ev of ['pointercancel', 'lostpointercapture']) cb.addEventListener(ev, () => setCopy(false));
 cb.addEventListener('contextmenu', e => e.preventDefault());
 $('#handinBtn').onclick = () => { if (confirm('Hand in your list now? This ends the exam.')) toHost({ type: 'handin' }); };
+
+/* ---------------- leaving ---------------- */
+function goHome(msg) {
+  if (msg) sessionStorage.setItem('examhall-msg', msg);
+  location.href = location.pathname;
+}
+$('#leaveBtn').onclick = () => {
+  const inGame = app.screen === 'game';
+  const q = app.isHost ? 'Leave and close the room? Everyone in it will be sent back to the start.' : inGame ? 'Leave the exam? A bot will take over your student.' : 'Leave this room?';
+  if (!confirm(q)) return;
+  app.leaving = true;
+  if (app.isHost) { clearInterval(H.loop); for (const c of H.conns.values()) if (c.open) c.send({ type: 'closed' }); setTimeout(() => { app.peer?.destroy(); goHome(); }, 300); }
+  else { app.conn?.close(); app.peer?.destroy(); goHome(); }
+};
 
 /* ---------------- results ---------------- */
 function showResults(r) {
@@ -355,4 +390,6 @@ $('#codeIn').addEventListener('keydown', e => e.key === 'Enter' && $('#joinBtn')
 const qr = new URLSearchParams(location.search).get('room');
 if (qr) { $('#codeIn').value = qr.toUpperCase(); homeMsg('Enter your name and press Join.'); }
 setNeedTxt(DEFAULTS.needPct);
+const flash = sessionStorage.getItem('examhall-msg');
+if (flash) { sessionStorage.removeItem('examhall-msg'); homeMsg(flash, true); history.replaceState(null, '', location.pathname); $('#codeIn').value = ''; }
 show('home');
