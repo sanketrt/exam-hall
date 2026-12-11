@@ -6,11 +6,11 @@ const IN_APP = !!window.Capacitor?.isNativePlatform?.();
 const SITE = IN_APP ? 'https://sanketr.com/exhall/' : location.origin + location.pathname;
 // The app has no short /guide address, and new windows don't work there: open guide.html in place. Caught at click time,
 // so links added later (like the one in the How to play card) work too.
-if (IN_APP) { document.body.classList.add('inapp'); document.addEventListener('click', e => { const a = e.target.closest?.('a[href="guide"], a[href^="guide#"]'); if (a) { e.preventDefault(); location.href = 'guide.html' + a.getAttribute('href').slice(5); } }, true); }
+if (IN_APP) { document.body.classList.add('inapp'); document.addEventListener('click', e => { const a = e.target.closest?.('a[href="guide"], a[href^="guide#"], a[href="privacy"], a[href^="privacy#"]'); if (a) { e.preventDefault(); const h = a.getAttribute('href'), i = h.search(/#|$/); location.href = h.slice(0, i) + '.html' + h.slice(i); } }, true); }
 import { draw, toWorld, minimap } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
-import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have, isAdmin, onGrant, adminUsers, adminGrant, REQ, onRequests, requestCoins, cancelRequest, closeRequest } from './profile.js';
+import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have, isAdmin, onGrant, adminUsers, adminGrant, deleteAccount, REQ, onRequests, requestCoins, cancelRequest, closeRequest } from './profile.js';
 import { openShop, shopBack, openHistory, preview } from './shop.js';
 import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
 import { startDemo, stopDemo } from './attract.js';
@@ -757,7 +757,13 @@ $('#acctBtn').onclick = async e => { $('#setMenu').hidden = true;
     menuItem('🛍️ Shop & looks', () => { if (app.screen === 'game') return; const f = app.screen; show('shop'); openShop(f); }),
     ...(isAdmin() ? [menuItem('🛠️ Admin' + (REQ.all.length ? ` (${REQ.all.length} request${REQ.all.length === 1 ? '' : 's'})` : ''), () => { if (app.screen === 'game') return; adminFrom = app.screen; show('admin'); loadAdmin(); })] : []),
     menuItem('🪪 Copy my player ID', () => { navigator.clipboard?.writeText(P.user.uid); toast('Player ID copied'); }),
-    menuItem('Sign out', () => signOutUser()));
+    menuItem('Sign out', () => signOutUser()),
+    Object.assign(menuItem('Delete my account', async () => {
+      if (app.screen === 'game') return;
+      if (!(await ask('Delete your Exam Hall account? Your coins, looks, tools and game history will be erased for good, and this device goes back to a fresh guest profile. Google may ask you to confirm your account first.', 'Delete for good'))) return;
+      try { await deleteAccount(); toast('Your account and its data were deleted', 'g'); setTimeout(() => location.reload(), 1200); }
+      catch (e) { if (!/cancel|closed-by-user/i.test((e?.code || '') + (e?.message || ''))) toast('Could not delete: ' + (e?.message || e) + '. Please try again.', 'r'); }
+    }), { className: 'danger' }));
   m.hidden = !m.hidden;
 };
 document.addEventListener('click', () => $('#acctMenu').hidden = true);
@@ -779,8 +785,8 @@ async function checkUpdate() {
   if (!IN_APP || !navigator.onLine || Date.now() - (checkUpdate.at || 0) < 3600e3) return;
   checkUpdate.at = Date.now();
   try {
-    const mine = (await (await fetch('version.json', { cache: 'no-store' })).json()).version;
-    if (!/^\d/.test(mine)) return; // a local dev build has no number to compare
+    const vj = await (await fetch('version.json', { cache: 'no-store' })).json(), mine = vj.version;
+    if (vj.channel === 'play' || !/^\d/.test(mine)) return; // Play updates the app itself // a local dev build has no number to compare
     const rel = await (await fetch('https://api.github.com/repos/sanketrt/exam-hall/releases/latest', { cache: 'no-store' })).json();
     const a = rel?.assets?.find(x => x.name.endsWith('.apk')), latest = rel?.tag_name;
     if (!a || !newer(latest, mine) || sessionStorage.getItem('examhall-upd-later') === latest) return;

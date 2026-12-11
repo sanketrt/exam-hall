@@ -77,6 +77,28 @@ export async function signOutUser() {
   try { await nativeAuth()?.signOut(); } catch {} // so the account picker shows again next time
 }
 
+/* ---------- deleting an account: all of its Firestore data, then the sign-in itself ---------- */
+async function reauth(f, u) {
+  const na = nativeAuth();
+  if (na) { const r = await na.signInWithGoogle(); await f.reauthenticateWithCredential(u, f.GoogleAuthProvider.credential(r.credential.idToken, r.credential.accessToken)); }
+  else await f.reauthenticateWithPopup(u, new f.GoogleAuthProvider());
+}
+export async function deleteAccount() {
+  const f = fb, u = P.user;
+  if (!f || !u) return;
+  // Firebase only deletes a sign-in made in the last few minutes, so confirm the Google account first if it's older
+  // (straight away, while this still counts as the player's tap, so the browser allows the pop-up).
+  if (Date.now() - Date.parse(u.metadata.lastSignInTime || 0) > 4 * 60e3) await reauth(f, u);
+  clearTimeout(saveT); unGrants?.(); unReq?.(); unAllReq?.(); unGrants = unReq = unAllReq = null; // nothing may write the profile back
+  for (const sub of ['games', 'grants']) { const s = await f.getDocs(f.collection(f.db, 'users', u.uid, sub)); await Promise.all(s.docs.map(d => f.deleteDoc(d.ref))); }
+  await f.deleteDoc(f.doc(f.db, 'coinRequests', u.uid)).catch(() => {});
+  await f.deleteDoc(f.doc(f.db, 'users', u.uid));
+  try { await f.deleteUser(u); }
+  catch (e) { if (e.code !== 'auth/requires-recent-login') throw e; await reauth(f, u); await f.deleteUser(u); }
+  try { await nativeAuth()?.signOut(); } catch {}
+  localStorage.removeItem(LKEY); localStorage.removeItem(HKEY);
+}
+
 // Testers with unlimited tools (Firebase UIDs: opaque, safe to publish).
 const DEV_UIDS = ['sT8m4qgKFGNqZAR94KI99NaoJ0V2'];
 export const isDev = () => !!P.user && DEV_UIDS.includes(P.user.uid);
