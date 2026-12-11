@@ -770,6 +770,26 @@ $('#createBtn').onclick = () => needName() && createRoom();
 $('#nearbyBtn').onclick = () => needName() && createRoom(true);
 $('#playNow').onclick = () => { const c = $('.card.play'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => ($('#nameIn').value.trim() ? $('#createBtn') : $('#nameIn')).focus(), 350); c.classList.remove('glow'); void c.offsetWidth; c.classList.add('glow'); };
 // Android download: show the newest release's version and size (GitHub's API), and only once a build exists.
+// In the app: offer the newest APK when GitHub has a newer release than the one installed (checked at launch and on return).
+const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function checkUpdate() {
+  if (!IN_APP || !navigator.onLine || Date.now() - (checkUpdate.at || 0) < 3600e3) return;
+  checkUpdate.at = Date.now();
+  try {
+    const mine = (await (await fetch('version.json', { cache: 'no-store' })).json()).version;
+    if (!/^\d/.test(mine)) return; // a local dev build has no number to compare
+    const rel = await (await fetch('https://api.github.com/repos/sanketrt/exam-hall/releases/latest', { cache: 'no-store' })).json();
+    const a = rel?.assets?.find(x => x.name.endsWith('.apk')), latest = rel?.tag_name;
+    if (!a || !newer(latest, mine) || sessionStorage.getItem('examhall-upd-later') === latest) return;
+    const bar = $('#updBar');
+    $('#updText').replaceChildren('Update available: ', el('b', { textContent: latest }), ` (${(a.size / 1048576).toFixed(1)} MB). You have v${mine}.`);
+    $('#updGo').onclick = () => { $('#updText').textContent = 'Downloading in your browser. When it finishes, open the file and tap Update.'; $('#updGo').hidden = true; $('#updLater').textContent = 'OK'; location.href = a.browser_download_url; };
+    $('#updLater').onclick = () => { bar.hidden = true; sessionStorage.setItem('examhall-upd-later', latest); };
+    $('#updGo').hidden = false; $('#updLater').textContent = 'Later'; bar.hidden = false;
+  } catch {}
+}
+if (IN_APP) { checkUpdate(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); }); }
 if (!IN_APP) fetch('https://api.github.com/repos/sanketrt/exam-hall/releases/latest').then(r => r.ok ? r.json() : null).then(rel => {
   const a = rel?.assets?.find(x => x.name.endsWith('.apk')); if (!a) return;
   const b = $('#apkBtn'); b.href = a.browser_download_url; b.hidden = false;
