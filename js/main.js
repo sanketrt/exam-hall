@@ -252,7 +252,7 @@ function startView(m) {
   requestAnimationFrame(() => preview($('#introAv'), T ? 'teacher' : 'student', T ? m.tlook : app.view.looks.get(m.you.num), {}));
   sfx('bell'); startAmbience(); app.view.used = m.used || {};
   if (m.bino) setTimeout(() => sfx('zoom'), 700);
-  const tips = T ? [`Walk with ${ctrl}; ${touch ? 'drag on the room' : 'aim with the mouse'} to aim your vision.`, 'NPCs never move. Anyone walking, or copying with their head turned, is a cheater.', `${touch ? 'Tap' : 'Click'} a student to note their ID. You can list ${m.cap} and need ${m.need} right.`]
+  const tips = T ? [`Walk with ${ctrl}; ${touch ? 'the right stick aims' : 'aim with the mouse'} your vision.`, 'NPCs never move. Anyone walking, or copying with their head turned, is a cheater.', `${touch ? 'Tap' : 'Click'} a student to note their ID. You can list ${m.cap} and need ${m.need} right.`]
     : [`Your seat is marked. Walk with ${ctrl}.`, `Stand next to the yellow topper (or a cheater with answers) and ${touch ? 'hold Copy, or tap it to keep copying' : `hold ${keyLabel('copy')}, or press ${keyLabel('lock')} to keep copying hands-free`}.`, 'Stay out of the teacher\'s green vision cone, and be back in your seat at the bell.'];
   $('#introTips').replaceChildren(...tips.map(t => el('li', { textContent: t })));
   $('#intro').hidden = false;
@@ -303,6 +303,7 @@ function frame(ts) {
   // With a mouse, grenades fly towards the pointer; on touch screens, the way you're facing.
   v.throwAim = null;
   if (!teach && mouse?.kind === 'mouse' && cam) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.3) v.throwAim = Math.atan2(wy - me.y, wx - me.x); }
+  if (teach && aimStick.on && Math.hypot(aimStick.x, aimStick.y) > 0.3 && !(v.snap?.stun > 0)) me.aim = Math.atan2(aimStick.y, aimStick.x);
   if (teach && mouse && cam && !(v.snap?.stun > 0)) { const [wx, wy] = toWorld(cam, mouse.x, mouse.y); if (Math.hypot(wx - me.x, wy - me.y) > 0.2) me.aim = Math.atan2(wy - me.y, wx - me.x); }
   if (ts - v.lastSend > 50) { v.lastSend = ts; toHost({ type: 'in', x: me.x, y: me.y, aim: me.aim, copy: copyHeld || copyLock || keys.has('copy') }); }
   const snap = v.snap, k = Math.min(1, dt * 14), students = [], seen = new Set(), vs = snap?.smog > 0 || snap?.stun > 0 ? { ...v.S, range: Math.min(smogRange(v.S.range, snap.smog || 0), stunRange(v.S.range, snap.stun || 0)) } : v.S;
@@ -404,7 +405,7 @@ function hud(v) {
       for (let i = s.flags.length; i < v.cap; i++) chips.append(el('span', { className: 'chip empty', textContent: '#__' }));
       box.append(chips);
     }
-    hint = s.flags.length >= v.cap ? 'List is full. Click an ID to remove it.' : touch ? 'Drag to aim. Tap a student to note them.' : 'Aim with the mouse. Click a student to note them.';
+    hint = s.flags.length >= v.cap ? 'List is full. Click an ID to remove it.' : touch ? 'Right stick aims. Tap a student to note them.' : 'Aim with the mouse. Click a student to note them.';
   } else {
     const me = s.me, Q = v.S.questions, seated = Math.hypot(v.me.x - v.seat.x, v.me.y - v.seat.y) < 0.5;
     $('#leaveHallBtn').hidden = !(me.known >= Q && seated && !me.out);
@@ -463,28 +464,39 @@ function pick(px, py) {
 let down = null;
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || down) mouse = { x: e.offsetX, y: e.offsetY, kind: e.pointerType }; });
 cv.addEventListener('pointerdown', e => { down = { x: e.offsetX, y: e.offsetY, t: performance.now() }; mouse = { x: e.offsetX, y: e.offsetY, kind: e.pointerType }; cv.setPointerCapture(e.pointerId); });
+function noteAt(px, py) { // teacher: tap a student to add them to (or take them off) the list
+  if (app.view?.role !== 'teacher') return;
+  const s = pick(px, py); if (s && app.view?.snap?.stun > 0) toast('You are stunned!', 'r'); else if (s) toHost({ type: 'flag', num: s.num });
+}
 cv.addEventListener('pointerup', e => {
-  if (down && app.view?.role === 'teacher' && Math.hypot(e.offsetX - down.x, e.offsetY - down.y) < 12) {
-    const s = pick(e.offsetX, e.offsetY); if (s && app.view?.snap?.stun > 0) toast('You are stunned!', 'r'); else if (s) toHost({ type: 'flag', num: s.num });
-  }
+  if (down && Math.hypot(e.offsetX - down.x, e.offsetY - down.y) < 12) noteAt(e.offsetX, e.offsetY);
   down = null;
 });
 cv.addEventListener('pointercancel', () => down = null);
-// Floating joystick (phone): touch anywhere in the zone and the stick appears under your thumb.
-const joyEl = $('#joy'), knob = $('#knob'), zone = $('#joyZone');
-let joyId = null, jc = null;
-const JR = 62;
-const joyMove = e => {
-  let x = (e.clientX - jc.x) / JR, y = (e.clientY - jc.y) / JR; const m = Math.hypot(x, y);
-  if (m > 1) { x /= m; y /= m; if (m > 1.5) { jc.x = e.clientX - x * JR; jc.y = e.clientY - y * JR; placeJoy(); } } // base follows a thumb that drifts far
-  const dz = Math.hypot(x, y) < 0.15 ? 0 : 1;
-  joy.x = x * dz; joy.y = y * dz; knob.style.transform = `translate(${x * JR * 0.7}px,${y * JR * 0.7}px)`;
-};
-const placeJoy = () => { const r = $('#game').getBoundingClientRect(); joyEl.style.left = jc.x - r.left - JR + 'px'; joyEl.style.top = jc.y - r.top - JR + 'px'; joyEl.style.bottom = 'auto'; };
-zone.addEventListener('pointerdown', e => { if (joyId != null) return; e.preventDefault(); joyId = e.pointerId; zone.setPointerCapture(e.pointerId); jc = { x: e.clientX, y: e.clientY }; placeJoy(); joyEl.classList.add('on'); joyMove(e); });
-zone.addEventListener('pointermove', e => e.pointerId === joyId && joyMove(e));
-const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ''; joyEl.classList.remove('on'); joyEl.style.left = joyEl.style.top = joyEl.style.bottom = ''; };
-zone.addEventListener('pointerup', joyEnd); zone.addEventListener('pointercancel', joyEnd);
+// Floating joysticks (phone): touch anywhere in a zone and the stick appears under your thumb. The left one moves;
+// the teacher's right one aims their vision. A quick tap in either zone still counts as a tap on the room, so
+// students right next to a stick can be noted.
+const JR = 62, aimStick = { x: 0, y: 0, on: false };
+function stick(zone, base, knob, set) {
+  let id = null, c = null, t0 = 0, moved = 0;
+  const place = () => { const r = $('#game').getBoundingClientRect(); Object.assign(base.style, { left: c.x - r.left - JR + 'px', top: c.y - r.top - JR + 'px', right: 'auto', bottom: 'auto' }); };
+  const move = e => {
+    let x = (e.clientX - c.x) / JR, y = (e.clientY - c.y) / JR; const m = Math.hypot(x, y);
+    moved = Math.max(moved, Math.hypot(e.clientX - c.x0, e.clientY - c.y0));
+    if (m > 1) { x /= m; y /= m; if (m > 1.5) { c.x = e.clientX - x * JR; c.y = e.clientY - y * JR; place(); } } // the base follows a thumb that drifts far
+    const dz = Math.hypot(x, y) < 0.15 ? 0 : 1;
+    set(x * dz, y * dz, true); knob.style.transform = `translate(${x * JR * 0.7}px,${y * JR * 0.7}px)`;
+  };
+  const end = e => {
+    if (e.pointerId !== id) return; id = null; set(0, 0, false); knob.style.transform = ''; base.classList.remove('on'); base.style.left = base.style.top = base.style.right = base.style.bottom = '';
+    if (e.type === 'pointerup' && moved < 14 && performance.now() - t0 < 350) { const r = cv.getBoundingClientRect(); noteAt(e.clientX - r.left, e.clientY - r.top); }
+  };
+  zone.addEventListener('pointerdown', e => { if (id != null) return; e.preventDefault(); id = e.pointerId; zone.setPointerCapture(e.pointerId); c = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; t0 = performance.now(); moved = 0; place(); base.classList.add('on'); move(e); });
+  zone.addEventListener('pointermove', e => e.pointerId === id && move(e));
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+}
+stick($('#joyZone'), $('#joy'), $('#knob'), (x, y) => { joy.x = x; joy.y = y; });
+stick($('#ajZone'), $('#ajoy'), $('#aknob'), (x, y, on) => { aimStick.x = x; aimStick.y = y; aimStick.on = on; if (on) mouse = null; });
 const buzz = p => { if (touch) try { navigator.vibrate?.(p); } catch {} };
 const cb = $('#copyBtn');
 const setCopy = on => { copyHeld = on; cb.classList.toggle('held', on || copyLock); };
