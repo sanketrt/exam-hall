@@ -4,7 +4,9 @@ import { qrCanvas, scanQR } from './qr.js';
 // Inside the Android app the page lives at https://localhost, so anything shared with other people points at the website.
 const IN_APP = !!window.Capacitor?.isNativePlatform?.();
 const SITE = IN_APP ? 'https://sanketr.com/exhall/' : location.origin + location.pathname;
-if (IN_APP) { document.body.classList.add('inapp'); for (const a of document.querySelectorAll('a[href="guide"]')) { a.href = 'guide.html'; a.removeAttribute('target'); } }
+// The app has no short /guide address, and new windows don't work there: open guide.html in place. Caught at click time,
+// so links added later (like the one in the How to play card) work too.
+if (IN_APP) { document.body.classList.add('inapp'); document.addEventListener('click', e => { const a = e.target.closest?.('a[href="guide"], a[href^="guide#"]'); if (a) { e.preventDefault(); location.href = 'guide.html' + a.getAttribute('href').slice(5); } }, true); }
 import { draw, toWorld, minimap } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
