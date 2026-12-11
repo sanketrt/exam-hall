@@ -150,7 +150,7 @@ export function draw(canvas, v, time) {
     if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, 0.55, -PI / 2, -PI / 2 + 2 * PI * min(1, v.copyFrac)); ctx.strokeStyle = '#f0c94a'; ctx.lineWidth = 0.1; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt'; }
   }
   if (v.aimNade && meS && !v.out) { // where a grenade would land from here, green if the teacher is in the blast
-    const to = throwPath(L, meS.x, meS.y, meS.face ?? -PI / 2, T.x, T.y), ok = Math.hypot(T.x - to.x, T.y - to.y) <= BLAST, col = ok ? '90,230,130' : '255,255,255';
+    const to = throwPath(L, meS.x, meS.y, v.throwAim ?? meS.face ?? -PI / 2, T.x, T.y), ok = Math.hypot(T.x - to.x, T.y - to.y) <= BLAST, col = ok ? '90,230,130' : '255,255,255';
     ctx.save(); ctx.setLineDash([0.12, 0.14]); ctx.lineDashOffset = -time * 0.8; ctx.lineWidth = 0.05; ctx.strokeStyle = `rgba(${col},${ok ? 0.75 : 0.28})`;
     const mx = (meS.x + to.x) / 2, my = (meS.y + to.y) / 2 - Math.hypot(to.x - meS.x, to.y - meS.y) * 0.25;
     ctx.beginPath(); ctx.moveTo(meS.x, meS.y); ctx.quadraticCurveTo(mx, my, to.x, to.y); ctx.stroke();

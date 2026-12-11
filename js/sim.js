@@ -213,15 +213,15 @@ export class Game {
     const s = this.byPid.get(pid);
     if (!s || s.bot || s.out) return;
     if (m.type === 'leavehall') { this.leaveHall(s); return; }
-    if (m.type === 'use') { this.use(s, m.item, false); return; }
+    if (m.type === 'use') { this.use(s, m.item, false, m.aim); return; }
     if (m.type !== 'in') return;
     if (!(this.now < s.trappedUntil)) this.moveTo(s, m.x, m.y, s.spd * this.boost(s)); s.inp.copy = !!m.copy;
   }
   boost(o) { return this.now < o.boostUntil ? DRINK_MUL : 1; }
-  use(o, item, isT) {
+  use(o, item, isT, aim) {
     if (item === 'drink' && o.drink) { o.drink = false; o.boostUntil = this.now + DRINK_SECS; return true; }
     if ((item === 'stun' || item === 'smog') && !isT && o[item] && !(o.trappedUntil > this.now)) {
-      o[item] = false; const T = this.teacher, to = throwPath(this.L, o.x, o.y, o.face ?? -PI / 2, T.x, T.y);
+      o[item] = false; const T = this.teacher, to = throwPath(this.L, o.x, o.y, Number.isFinite(aim) ? aim : o.face ?? -PI / 2, T.x, T.y);
       this.nades.push({ id: ++this.nadeId, kind: item, by: o.num, x0: o.x, y0: o.y, x: to.x, y: to.y, t0: this.now }); return true;
     }
     if (item === 'trap' && isT && o.traps > 0 && this.traps.length < 6 && trapSpotOk(this.L, o.x, o.y) && this.traps.every(t => hypot(t.x - o.x, t.y - o.y) > 0.8)) { o.traps--; this.traps.push({ x: o.x, y: o.y }); return true; }
