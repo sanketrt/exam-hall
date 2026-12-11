@@ -38,7 +38,8 @@ android {
     buildTypes {
         release {
             if (System.getenv('ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release
-            minifyEnabled true
+            // No R8 shrinking: the app is mostly web files, and shrinking trips over the auth plugin's unused providers.
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
