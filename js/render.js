@@ -7,6 +7,16 @@ export function camera(L, cw, ch) {
   const pad = 8, sc = min((cw - 2 * pad) / L.W, (ch - 2 * pad) / L.H);
   return { sc, ox: (cw - L.W * sc) / 2, oy: (ch - L.H * sc) / 2 };
 }
+// Phones in landscape: zoom in so the room fills the screen, and glide along with the player (a minimap shows the rest).
+function follow(canvas, L, cw, ch, f, time) {
+  const fit = min((cw - 16) / L.W, (ch - 16) / L.H), sc = max(fit, min(cw * 0.9 / L.W, ch / (L.H * 0.5))), M = 16;
+  const axis = (span, view, p) => span + 2 * M <= view ? (view - span) / 2 : min(M, max(view - span - M, view / 2 - p));
+  const tx = axis(L.W * sc, cw, f.x * sc), ty = axis(L.H * sc, ch, f.y * sc);
+  let c = canvas._cam;
+  if (!c || c.sc !== sc || c.L !== L) c = canvas._cam = { sc, L, x: tx, y: ty, t: time };
+  const k = 1 - Math.exp(-max(0, min(0.1, time - c.t)) * 7); c.x += (tx - c.x) * k; c.y += (ty - c.y) * k; c.t = time;
+  return { sc, ox: c.x, oy: c.y };
+}
 export const toWorld = (cam, px, py) => [(px - cam.ox) / cam.sc, (py - cam.oy) / cam.sc];
 
 const LAYERS = [[1, 1]];
@@ -48,9 +58,10 @@ export function person(ctx, s, time, me) {
   ctx.restore();
 }
 
-function roomLayer(g, L, cam, dpr, cw, ch) {
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b0d11'; g.fillRect(0, 0, cw, ch);
-  g.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
+const RP = 40; // margin around the cached room for its drop shadow
+function roomLayer(g, L, sc, dpr) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+  g.setTransform(sc * dpr, 0, 0, sc * dpr, RP * dpr, RP * dpr);
   g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 30; g.fillStyle = '#6b5236'; g.fillRect(0, 0, L.W, L.H); g.restore();
   g.strokeStyle = '#2e2216'; g.lineWidth = 0.18; g.strokeRect(-0.09, -0.09, L.W + 0.18, L.H + 0.18);
   for (let i = 0, y = 0; y < L.H; i++, y += 0.5) {
@@ -71,16 +82,18 @@ function roomLayer(g, L, cam, dpr, cw, ch) {
 export function draw(canvas, v, time) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight; // >2x costs pixels nobody can see
   if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
-  const ctx = canvas.getContext('2d'), { L, S } = v, cam = camera(L, cw, ch), teach = v.role === 'teacher';
-  // The room itself (floor, planks, vignette, board, desks) never changes mid-exam: draw it once, then copy it each frame.
+  const ctx = canvas.getContext('2d'), { L, S } = v, cam = v.follow ? follow(canvas, L, cw, ch, v.follow, time) : camera(L, cw, ch), teach = v.role === 'teacher';
+  cam.ox = Math.round(cam.ox * dpr) / dpr; cam.oy = Math.round(cam.oy * dpr) / dpr; // whole device pixels, so the cached room lines up
+  // The room itself (floor, planks, vignette, board, desks) never changes mid-exam: draw it once at this zoom, then copy it each frame.
   let st = canvas._room;
-  const rk = `${canvas.width}x${canvas.height}/${cam.sc}/${cam.ox}/${cam.oy}`;
+  const rk = `${cam.sc}/${dpr}`;
   if (!st || st.key !== rk || st.L !== L) {
     st = canvas._room = st || { c: document.createElement('canvas') };
-    st.key = rk; st.L = L; st.c.width = canvas.width; st.c.height = canvas.height;
-    roomLayer(st.c.getContext('2d'), L, cam, dpr, cw, ch);
+    st.key = rk; st.L = L; st.c.width = Math.ceil((L.W * cam.sc + 2 * RP) * dpr); st.c.height = Math.ceil((L.H * cam.sc + 2 * RP) * dpr);
+    roomLayer(st.c.getContext('2d'), L, cam.sc, dpr);
   }
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(st.c, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0d11'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(st.c, Math.round((cam.ox - RP) * dpr), Math.round((cam.oy - RP) * dpr));
   ctx.setTransform(cam.sc * dpr, 0, 0, cam.sc * dpr, cam.ox * dpr, cam.oy * dpr);
   const T = v.teacher, rad = S.range * CELL;
   if (!teach) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip(); torch(ctx, T, S, rad, '70,230,120', 0.24, 0.3); cone(ctx, T, S, rad); ctx.strokeStyle = 'rgba(70,230,120,.55)'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.restore(); }
@@ -229,4 +242,26 @@ export function draw(canvas, v, time) {
     ctx.fillStyle = '#17150c'; ctx.textBaseline = 'middle'; ctx.fillText(v.prompt, px, py - h / 2 + 1);
   }
   return cam;
+}
+
+// Minimap for the zoomed phone view: the whole room, the teacher's dot and vision cone, you, and the part on screen.
+export function minimap(canvas, v, cam, cw, ch) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const { L, S } = v, T = v.teacher, g = canvas.getContext('2d'), pad = 4, k = min((w - 2 * pad) / L.W, (h - 2 * pad) / L.H);
+  const ox = (w - L.W * k) / 2, oy = (h - L.H * k) / 2, px = 1 / k;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height);
+  g.setTransform(k * dpr, 0, 0, k * dpr, ox * dpr, oy * dpr);
+  g.fillStyle = '#5a4430'; g.fillRect(0, 0, L.W, L.H);
+  g.fillStyle = '#1f3d2b'; g.fillRect(1, 0, L.W - 2, BOARD * 1.5);
+  g.fillStyle = 'rgba(0,0,0,.28)'; for (const d of L.desks) g.fillRect(d.x, d.y, d.w, d.h);
+  g.save(); g.beginPath(); g.rect(0, 0, L.W, L.H); g.clip();
+  cone(g, T, S, S.range * CELL); g.fillStyle = 'rgba(70,230,120,.38)'; g.fill(); g.strokeStyle = 'rgba(120,255,160,.8)'; g.lineWidth = px; g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.2 * px; g.strokeRect(-cam.ox / cam.sc, -cam.oy / cam.sc, cw / cam.sc, ch / cam.sc);
+  g.restore();
+  const dot = (x, y, r, fill, ring) => { g.beginPath(); g.arc(x, y, r * px, 0, 2 * PI); g.fillStyle = fill; g.fill(); g.lineWidth = 1.5 * px; g.strokeStyle = ring; g.stroke(); };
+  const me = v.role === 'teacher' ? null : v.students.find(s => s.me);
+  dot(T.x, T.y, v.role === 'teacher' ? 5 : 4, '#3fd27a', v.role === 'teacher' ? '#fff' : '#0b1a10');
+  if (me) dot(me.x, me.y, 4.5, '#f0c94a', '#fff');
 }

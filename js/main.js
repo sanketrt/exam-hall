@@ -5,10 +5,10 @@ import { qrCanvas, scanQR } from './qr.js';
 const IN_APP = !!window.Capacitor?.isNativePlatform?.();
 const SITE = IN_APP ? 'https://sanketr.com/exhall/' : location.origin + location.pathname;
 if (IN_APP) { document.body.classList.add('inapp'); for (const a of document.querySelectorAll('a[href="guide"]')) { a.href = 'guide.html'; a.removeAttribute('target'); } }
-import { draw, toWorld } from './render.js';
+import { draw, toWorld, minimap } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
-import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have, isAdmin, onGrant, adminUsers, adminGrant } from './profile.js';
+import { P, onChange, configured, initAuth, signIn, signOutUser, kit, consume, useItem, recordGame, setUse, have, isAdmin, onGrant, adminUsers, adminGrant, REQ, onRequests, requestCoins, cancelRequest, closeRequest } from './profile.js';
 import { openShop, shopBack, openHistory, preview } from './shop.js';
 import { startBackground, confetti, countUp, sfx, isMuted, setMuted, startAmbience, stopAmbience } from './fx.js';
 import { startDemo, stopDemo } from './attract.js';
@@ -19,6 +19,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const BOT_NAMES = ['Alex', 'Bianca', 'Chip', 'Dottie', 'Echo', 'Finn', 'Gus', 'Hana', 'Ivy', 'Jojo', 'Kit', 'Lulu', 'Milo', 'Nia', 'Ozzy', 'Pip', 'Quinn', 'Rex'];
 const RULES = ['rows', 'cols', 'questions', 'copySecs', 'examMin', 'angle', 'range', 'needPct'];
 const touch = 'ontouchstart' in window || matchMedia('(pointer: coarse)').matches;
+const phoneLand = matchMedia('(orientation: landscape) and (max-height: 560px)'); // same query as the landscape CSS
 if (touch) document.body.classList.add('touch');
 
 const app = { pid: null, isHost: false, conn: null, peer: null, code: null, lobby: null, view: null, screen: 'home' };
@@ -326,7 +327,9 @@ function frame(ts) {
   if (v.danger === 2 && v.prevDanger !== 2) { sfx('seen'); buzz([70, 50, 70]); } v.prevDanger = v.danger;
   const dz = $('#danger'); dz.className = v.danger === 2 ? 'seen' : v.danger === 1 ? 'near' : '';
   $('#hud').classList.toggle('seen', v.danger === 2);
-  cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, stunT: v.stunT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, nades: snap?.nades, blasts: snap?.blasts, aimNade: v.role === 'cheater' && !!(snap?.items?.smog || snap?.items?.stun), trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats }, ts / 1000);
+  const zoomed = touch && phoneLand.matches;
+  cam = draw($('#cv'), { L: v.L, S: vs, smogT: v.smogT, stunT: v.stunT, boost: snap?.boost || 0, trail: v.trail, traps: snap?.traps, alarms: snap?.alarms, nades: snap?.nades, blasts: snap?.blasts, aimNade: v.role === 'cheater' && !!(snap?.items?.smog || snap?.items?.stun), trapped: snap?.trapped, role: v.role, teacher: teach ? me : v.teacher, students, teacherName: v.teacherName, tlook: v.tlook, deskItems: v.deskItems, seat: teach || v.out ? null : v.seat, copyFrac: !teach && snap?.me?.src != null ? snap.me.copyT / v.S.copySecs : 0, danger: v.danger, prompt: v.prompt, out: v.out, copyFrom: !teach && snap?.me?.src != null ? (s => s && [s.x, s.y])(students.find(s => s.num === snap.me.src)) : null, floats: v.floats, follow: zoomed ? (teach ? me : students.find(s => s.me) || v.teacher) : null }, ts / 1000);
+  if (zoomed) { const mc = $('#mini'), cv = $('#cv'); mc.style.height = Math.round(mc.clientWidth * (v.L.H + 0.6) / (v.L.W + 0.6)) + 'px'; minimap(mc, { L: v.L, S: vs, role: v.role, teacher: teach ? me : v.teacher, students }, cam, cv.clientWidth, cv.clientHeight); }
   for (const f of v.floats) f.t += dt; v.floats = v.floats.filter(f => f.t < 1.4);
   hud(v);
 }
@@ -434,7 +437,7 @@ function hud(v) {
 /* ---------------- input ---------------- */
 const typing = e => e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
-  if (typing(e) || app.screen !== 'game' || !$('#keysModal').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (typing(e) || app.screen !== 'game' || !$('#keysModal').hidden || !$('#askModal').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = actionFor(e.code); if (!k) return;
   e.preventDefault(); keys.add(k);
   if (e.repeat) return;
@@ -503,9 +506,19 @@ function v_items() {
   if (!v) return;
   for (const [id, key] of ['drink', 'smog', 'stun', 'trap'].map(id => [id, keyLabel(id)])) if (v.items[id]) bar.append(el('button', { className: 'itemBtn slot-' + id, title: `${TOOLS[id].name} (${key})`, onpointerdown: e => { e.preventDefault(); useIt(id); }, onclick: e => { if (e.detail === 0) useIt(id); } }, icon(id), el('span', { className: 'abL', textContent: { drink: 'Drink', smog: 'Smog', stun: 'Stun', trap: 'Trap' }[id] }), el('kbd', { textContent: key }), typeof v.items[id] === 'number' ? el('b', { className: 'cnt', textContent: v.items[id] }) : ''));
 }
-function handInLeave() { if (confirm('Hand in your sheet and leave the hall? A stand-in will sit at your desk. You cannot come back in.')) { toHost({ type: 'leavehall' }); toast('Sheet handed in. You left the hall', 'g'); } }
+// Yes/no questions as an in-page card rather than the browser's confirm(): it matches the game, and in the app it avoids a native dialog.
+function ask(text, yes = 'OK') {
+  return new Promise(res => {
+    const m = $('#askModal'), done = v => { m.hidden = true; m.onpointerdown = $('#askYes').onclick = $('#askNo').onclick = null; res(v); };
+    $('#askText').textContent = text; $('#askYes').textContent = yes; m.hidden = false; keys.clear();
+    $('#askYes').focus({ preventScroll: true });
+    $('#askYes').onclick = () => done(true); $('#askNo').onclick = () => done(false); m.onpointerdown = e => { if (e.target === m) done(false); };
+  });
+}
+addEventListener('keydown', e => { const m = $('#askModal'); if (m.hidden) return; if (e.key === 'Escape') { e.preventDefault(); $('#askNo').click(); } }, true);
+async function handInLeave() { if (!$('#askModal').hidden) return; if (await ask('Hand in your sheet and leave the hall? A stand-in will sit at your desk. You cannot come back in.', 'Hand in & leave')) { toHost({ type: 'leavehall' }); toast('Sheet handed in. You left the hall', 'g'); } }
 $('#leaveHallBtn').onpointerdown = e => { e.preventDefault(); handInLeave(); }; $('#leaveHallBtn').onclick = e => { if (e.detail === 0) handInLeave(); };
-$('#handinBtn').onclick = () => { if (confirm('Hand in your list now? This ends the exam.')) toHost({ type: 'handin' }); };
+$('#handinBtn').onclick = async () => { if (await ask('Hand in your list now? This ends the exam.', 'Hand in')) toHost({ type: 'handin' }); };
 
 /* ---------------- leaving ---------------- */
 function goHome(msg) {
@@ -513,10 +526,10 @@ function goHome(msg) {
   if (msg) sessionStorage.setItem('examhall-msg', msg);
   location.href = location.pathname;
 }
-$('#leaveBtn').onclick = () => {
+$('#leaveBtn').onclick = async () => {
   const inGame = app.screen === 'game';
   const q = app.isHost ? 'Leave and close the room? Everyone in it will be sent back to the start.' : inGame ? 'Leave the exam? A bot will take over your student.' : 'Leave this room?';
-  if (!confirm(q)) return;
+  if (!(await ask(q, 'Leave'))) return;
   app.leaving = true;
   if (app.isHost) { clearInterval(H.loop); for (const c of H.conns.values()) if (c.open) c.send({ type: 'closed' }); setTimeout(() => { app.peer?.destroy(); goHome(); }, 300); }
   else { app.conn?.close(); app.peer?.destroy(); goHome(); }
@@ -615,6 +628,56 @@ startBackground($('#bgfx'));
 /* ---------------- admin: grant coins ---------------- */
 let adminFrom = 'home', adminRows = [];
 onGrant((n, note) => { toast(n >= 0 ? `🎁 You received ${n} coins${note ? ': ' + note : ''}` : `${-n} coins were removed${note ? ': ' + note : ''}`, n >= 0 ? 'g' : 'y'); if (n > 0) sfx('coin'); });
+/* ---------------- coin requests ---------------- */
+const ago = t => { const s = Math.max(0, (Date.now() - (t?.toMillis?.() ?? Date.now())) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${s / 60 | 0} min ago` : s < 86400 ? `${s / 3600 | 0} h ago` : `${s / 86400 | 0} d ago`; };
+function renderReq() {
+  const b = $('#reqBody'); b.replaceChildren();
+  if (!P.user) {
+    b.append(el('p', { className: 'muted', textContent: 'Coins are kept on your Google account, so sign in first and then send the request.' }),
+      el('button', { className: 'primary', textContent: 'Sign in with Google', onclick: async () => { try { await signIn(); } catch (err) { if (!/cancel|closed-by-user/i.test((err?.code || '') + (err?.message || ''))) toast('Sign-in failed: ' + (err?.message || err), 'r'); } } }));
+    return;
+  }
+  if (REQ.mine) {
+    b.append(el('p', {}, 'Your request for ', el('b', { textContent: `🪙 ${REQ.mine.coins}` }), ` was sent ${ago(REQ.mine.at)}.`),
+      REQ.mine.note ? el('p', { className: 'muted small', textContent: '“' + REQ.mine.note + '”' }) : '',
+      el('p', { className: 'muted small', textContent: "You'll get the coins as a gift the moment it's approved." }),
+      el('button', { className: 'ghost', textContent: 'Cancel request', onclick: async e => { e.target.disabled = true; try { await cancelRequest(); toast('Request cancelled'); } catch (err) { toast('Failed: ' + err.message, 'r'); e.target.disabled = false; } } }));
+    return;
+  }
+  let amt = 250;
+  const pick = el('div', { className: 'seg reqAmts' }, ...[100, 250, 500, 1000].map(n => el('button', { textContent: '🪙 ' + n, className: n === amt ? 'on' : '', onclick: e => { amt = n; pick.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === e.target)); } })));
+  const note = el('input', { placeholder: 'Why? (optional)', maxLength: 120, className: 'reqNote' });
+  const send = el('button', { className: 'primary', textContent: 'Send request', onclick: async () => {
+    send.disabled = true;
+    try { await requestCoins(amt, note.value.trim()); toast('Request sent to the admin', 'g'); sfx('buy'); }
+    catch (err) { toast(err.code === 'permission-denied' ? 'Requests are not switched on yet' : 'Failed: ' + err.message, 'r'); send.disabled = false; }
+  } });
+  b.append(el('p', { className: 'muted', textContent: 'Ask the admin for coins. They arrive as a gift if the request is approved.' }), pick, note, send);
+}
+function renderReqBtn() { const r = $('#reqBtn'); r.textContent = REQ.mine ? 'Request pending' : 'Request coins'; r.classList.toggle('pending', !!REQ.mine); }
+$('#reqBtn').onclick = () => { renderReq(); $('#reqModal').hidden = false; };
+$('#reqClose').onclick = () => $('#reqModal').hidden = true;
+$('#reqModal').addEventListener('pointerdown', e => { if (e.target.id === 'reqModal') $('#reqModal').hidden = true; });
+function renderAdminReqs() {
+  const box = $('#adminReqs'), list = $('#adminReqList'); box.hidden = !REQ.all.length; list.replaceChildren();
+  for (const r of REQ.all) {
+    const act = async (grant, btn) => {
+      btn.disabled = true;
+      try { if (grant) await adminGrant(r.uid, r.coins, 'Your request was approved'); await closeRequest(r.uid); toast(grant ? `Sent ${r.coins} coins to ${r.name || r.email}` : 'Request dismissed', grant ? 'g' : ''); if (grant) sfx('buy'); }
+      catch (e) { toast(e.code === 'permission-denied' ? 'Permission denied: publish the Firestore rules' : 'Failed: ' + e.message, 'r'); btn.disabled = false; }
+    };
+    const give = el('button', { className: 'primary small', textContent: `Give 🪙 ${r.coins}` }), no = el('button', { className: 'ghost small', textContent: 'Dismiss' });
+    give.onclick = () => act(true, give); no.onclick = () => act(false, no);
+    list.append(el('div', { className: 'adminRow reqRow' },
+      r.photo ? el('img', { src: r.photo, alt: '', referrerPolicy: 'no-referrer' }) : el('span', { className: 'adminAv', textContent: (r.name || '?')[0] }),
+      el('div', { className: 'adminWho' }, el('b', { textContent: r.name || '(no name)' }), el('span', { className: 'muted small', textContent: `${r.email} · ${ago(r.at)}` }), r.note ? el('span', { className: 'small reqNoteTxt', textContent: '“' + r.note + '”' }) : ''),
+      el('div', { className: 'reqActs' }, give, no)));
+  }
+}
+onRequests(fresh => {
+  renderReqBtn(); renderAdminReqs(); if (!$('#reqModal').hidden) renderReq();
+  for (const r of fresh) { toast(`🪙 ${r.name || r.email} asked for ${r.coins} coins: open Admin`, 'y'); sfx('coin'); }
+});
 $('#adminBack').onclick = () => show(adminFrom === 'lobby' && app.lobby ? 'lobby' : adminFrom === 'results' ? 'results' : 'home');
 $('#adminReload').onclick = () => loadAdmin();
 $('#adminSearch').addEventListener('input', () => renderAdmin());
@@ -622,7 +685,7 @@ async function loadAdmin() {
   const msg = $('#adminMsg'); msg.className = 'msg'; msg.textContent = 'Loading players…';
   try { adminRows = await adminUsers(); msg.textContent = `${adminRows.length} signed-in player${adminRows.length === 1 ? '' : 's'}.`; }
   catch (e) { adminRows = []; msg.className = 'msg err'; msg.textContent = e.code === 'permission-denied' ? 'Permission denied: publish the admin Firestore rules first.' : 'Could not load players: ' + e.message; }
-  renderAdmin();
+  renderAdmin(); renderAdminReqs();
 }
 function renderAdmin() {
   const q = $('#adminSearch').value.trim().toLowerCase(), list = $('#adminList'); list.replaceChildren();
@@ -687,7 +750,7 @@ $('#acctBtn').onclick = async e => { $('#setMenu').hidden = true;
     el('div', { className: 'menuHead', textContent: P.user.email || P.user.displayName }),
     menuItem('📜 History & stats', () => { if (app.screen === 'game') return; histFrom = app.screen; show('history'); openHistory(); }),
     menuItem('🛍️ Shop & looks', () => { if (app.screen === 'game') return; const f = app.screen; show('shop'); openShop(f); }),
-    ...(isAdmin() ? [menuItem('🛠️ Admin', () => { if (app.screen === 'game') return; adminFrom = app.screen; show('admin'); loadAdmin(); })] : []),
+    ...(isAdmin() ? [menuItem('🛠️ Admin' + (REQ.all.length ? ` (${REQ.all.length} request${REQ.all.length === 1 ? '' : 's'})` : ''), () => { if (app.screen === 'game') return; adminFrom = app.screen; show('admin'); loadAdmin(); })] : []),
     menuItem('🪪 Copy my player ID', () => { navigator.clipboard?.writeText(P.user.uid); toast('Player ID copied'); }),
     menuItem('Sign out', () => signOutUser()));
   m.hidden = !m.hidden;

@@ -56,7 +56,7 @@ export async function initAuth() {
         } catch (e) { console.warn('profile load failed', e); P.user = user; }
       } else { P.user = null; P.data = loadLocal(); }
       if (isDev() && !Object.values(P.data.use).some(Boolean)) { for (const t of Object.keys(TOOLS)) P.data.use[t] = true; save(); }
-      watchGrants(user);
+      watchGrants(user); watchRequests(user);
       P.ready = true; emit();
     });
   } catch (e) { console.warn('Firebase failed to load', e); P.ready = true; emit(); }
@@ -103,6 +103,29 @@ async function claim(user, ref) {
     grantSubs.forEach(f => f(n, g.note || ''));
   } catch (e) { console.warn('claim failed', e); }
 }
+/* ---------- coin requests: each player keeps at most one open request (doc id = their uid); the admin grants or dismisses it ---------- */
+export const REQ = { mine: null, all: [], loaded: false };
+const reqSubs = new Set();
+export const onRequests = f => { reqSubs.add(f); f([]); };
+const reqEmit = fresh => reqSubs.forEach(f => f(fresh));
+let unReq = null, unAllReq = null;
+function watchRequests(user) {
+  unReq?.(); unAllReq?.(); unReq = unAllReq = null; REQ.mine = null; REQ.all = []; REQ.loaded = false;
+  if (!user || !fb) return reqEmit([]);
+  unReq = fb.onSnapshot(fb.doc(fb.db, 'coinRequests', user.uid), s => { REQ.mine = s.exists() ? s.data() : null; reqEmit([]); }, e => console.warn('request watch failed', e));
+  if (!isAdmin()) return;
+  unAllReq = fb.onSnapshot(fb.query(fb.collection(fb.db, 'coinRequests'), fb.orderBy('at', 'desc'), fb.limit(100)), s => {
+    const seen = new Set(REQ.all.map(r => r.uid + '/' + r.at?.seconds)), first = !REQ.loaded;
+    REQ.all = s.docs.map(d => ({ uid: d.id, ...d.data() })); REQ.loaded = true;
+    reqEmit(first ? [] : REQ.all.filter(r => r.at && !seen.has(r.uid + '/' + r.at.seconds) && r.uid !== user.uid));
+  }, e => console.warn('admin request watch failed', e));
+}
+export async function requestCoins(coins, note) {
+  const u = P.user;
+  await fb.setDoc(fb.doc(fb.db, 'coinRequests', u.uid), { name: (u.displayName || '').slice(0, 80), email: (u.email || '').slice(0, 120), photo: (u.photoURL || '').slice(0, 500), coins: Math.trunc(coins), note: String(note || '').slice(0, 120), at: fb.serverTimestamp() });
+}
+export const cancelRequest = () => fb.deleteDoc(fb.doc(fb.db, 'coinRequests', P.user.uid));
+export const closeRequest = uid => fb.deleteDoc(fb.doc(fb.db, 'coinRequests', uid));
 export async function adminUsers() {
   const q = fb.query(fb.collection(fb.db, 'users'), fb.orderBy('updated', 'desc'), fb.limit(200));
   return (await fb.getDocs(q)).docs.map(d => { const x = d.data(); return { uid: d.id, name: x.name || '', email: x.email || '', photo: x.photo || '', coins: x.coins ?? 0, games: x.stats?.games ?? 0, updated: x.updated?.toMillis?.() ?? 0 }; });

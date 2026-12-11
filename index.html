@@ -102,6 +102,7 @@
   <div id="danger"></div>
   <div id="hudTime" class="timer"></div>
   <button id="gLeave" class="gLeave" title="Leave the game">✕</button>
+  <canvas id="mini" class="mini"></canvas>
   <div id="hud">
     <div id="hudRole"></div>
     <div id="hudInfo"></div>
@@ -129,7 +130,7 @@
 
 <section id="shop" class="screen">
   <div class="wrap">
-    <div class="shopHead"><button id="shopBack">← Back</button><h2>Shop</h2><span class="coins big">🪙 <b id="shopCoins">0</b></span></div>
+    <div class="shopHead"><button id="shopBack">← Back</button><h2>Shop</h2><span class="coins big">🪙 <b id="shopCoins">0</b></span><button id="reqBtn" class="reqBtn small">Request coins</button></div>
     <div class="shopGrid">
       <div class="card pvCard">
         <canvas id="pv"></canvas>
@@ -159,6 +160,7 @@
     <div class="card">
       <div class="adminTop"><input id="adminSearch" placeholder="Search name or email" autocomplete="off"><button id="adminReload" class="small">↻ Refresh</button></div>
       <p class="muted small">Coins arrive as a gift the next time the player's game is open (instantly if it already is). Use a negative number to take coins away.</p>
+      <div id="adminReqs" class="adminReqs" hidden><h3>Coin requests</h3><div id="adminReqList"></div></div>
       <p id="adminMsg" class="msg"></p>
       <div id="adminList" class="adminList"></div>
     </div>
@@ -188,6 +190,18 @@
   <div class="howtoFoot"><a class="guideLink" href="guide" target="_blank" rel="noopener">Read the full illustrated guide →</a></div>
 </template>
 
+<div id="reqModal" class="modal" hidden>
+  <div class="modalCard reqCard">
+    <div class="cardHead"><h2>Request coins</h2><button id="reqClose" class="small icon" title="Close">×</button></div>
+    <div id="reqBody"></div>
+  </div>
+</div>
+<div id="askModal" class="modal" hidden>
+  <div class="modalCard askCard">
+    <p id="askText"></p>
+    <div class="row"><button id="askNo" class="ghost">Cancel</button><button id="askYes" class="primary">OK</button></div>
+  </div>
+</div>
 <div id="keysModal" class="modal" hidden>
   <div class="modalCard">
     <div class="cardHead"><h2>Keyboard controls</h2><button id="keysClose" class="small icon" title="Close">×</button></div>
