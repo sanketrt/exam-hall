@@ -25,7 +25,11 @@ jobs:
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          if [ -z "$KS" ]; then echo "::notice::No signing key secrets yet (see app/README.md), skipping the APK build."; echo "HAS_KEY=false" >> "$GITHUB_ENV"; else echo "HAS_KEY=true" >> "$GITHUB_ENV"; fi
+          if [ -z "$KS" ]; then echo "::notice::No signing key secrets yet (see app/README.md), skipping the APK build."; echo "HAS_KEY=false" >> "$GITHUB_ENV"
+          # Native Google sign-in needs Firebase's config file; without it the app would crash on start, so don't ship one.
+          elif grep -q '@capacitor-firebase/authentication' app/package.json && [ ! -s app/android/app/google-services.json ]; then
+            echo "::notice::app/android/app/google-services.json is missing (Firebase > Project settings > Android app), skipping the APK build."; echo "HAS_KEY=false" >> "$GITHUB_ENV"
+          else echo "HAS_KEY=true" >> "$GITHUB_ENV"; fi
 
       - uses: actions/setup-node@v4
         if: env.HAS_KEY == 'true'

@@ -28,7 +28,21 @@ function show(id) {
   app.screen = id; document.body.dataset.screen = id; document.body.classList.toggle('noBg', id === 'game');
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   if (id === 'home') startDemo(); else stopDemo();
+  if (id !== 'game') landscape(false);
   scrollTo(0, 0);
+}
+// Phones play in landscape: the room sits in the middle with the controls on either side. The app locks
+// the orientation natively; Android browsers need fullscreen to lock it; iPhone browsers can't, so you rotate by hand.
+let landOn = false;
+async function landscape(on) {
+  if (!touch || on === landOn) return;
+  landOn = on;
+  try {
+    const so = window.Capacitor?.isNativePlatform?.() && (window.Capacitor.Plugins?.ScreenOrientation || window.Capacitor.registerPlugin?.('ScreenOrientation'));
+    if (so) { await so.lock({ orientation: on ? 'landscape' : 'portrait' }); return; }
+    if (on) { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); }
+    else { screen.orientation?.unlock?.(); if (document.fullscreenElement) await document.exitFullscreen?.(); }
+  } catch {}
 }
 function setRoomTag(code) { $('#leaveBtn').hidden = false; const t = $('#roomTag'); t.hidden = false; t.replaceChildren(...(code ? ['Room ', el('b', { textContent: code })] : [el('b', { textContent: 'Nearby game' })])); }
 function homeMsg(txt, err) { const m = $('#homeMsg'); m.textContent = txt; m.classList.toggle('err', !!err); }
@@ -241,7 +255,8 @@ function startView(m) {
   $('#intro').hidden = false;
   clearTimeout(startView.t); startView.t = setTimeout(() => $('#intro').hidden = true, 7000);
 }
-$('#introBtn').onclick = () => $('#intro').hidden = true;
+$('#introBtn').onclick = () => { $('#intro').hidden = true; landscape(true); };
+$('#gLeave').onclick = () => $('#leaveBtn').click();
 const TOAST_ICON = { '💥': 'stun', '🔭': 'binoculars', '🛼': 'skates', '⚡': 'drink', '💨': 'smog', '🪤': 'trap' };
 function toast(txt, cls = '') { const ic = Object.keys(TOAST_ICON).find(e => txt.startsWith(e)); const t = el('div', { className: 'toast ' + cls }); if (ic) { t.append(icon(TOAST_ICON[ic]), txt.slice(ic.length).trim()); } else t.textContent = txt; $('#toasts').append(t); setTimeout(() => t.remove(), 2300); }
 function onSnap(m) {

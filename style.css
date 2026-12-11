@@ -653,3 +653,38 @@ body.inapp .apkBtn,body.inapp #playNow{display:none}
 @keyframes cardGlow{0%{box-shadow:0 0 0 0 rgba(240,201,74,.55)}100%{box-shadow:0 0 0 18px rgba(240,201,74,0)}}
 .card.play.glow{animation:cardGlow .9s ease-out}
 @media(max-width:900px){.heroCta{justify-content:center}}
+/* ===== phone in landscape: room in the middle, controls on the sides, no header ===== */
+.gLeave{display:none}
+@media (orientation:landscape) and (max-height:560px){
+  body.touch[data-screen=game] header{display:none}
+  body.touch #game{inset:0}
+  .touch #cv{position:absolute;inset:0;top:0;height:100%}
+  .touch #hud{top:8px;left:8px;width:min(250px,29vw);padding:7px 10px;font-size:12px}
+  .touch #hud #hint{font-size:12px}
+  .touch .timer{top:8px;right:56px;left:auto;transform:none;font-size:17px;padding:3px 12px}
+  .touch .gLeave{display:grid;place-items:center;position:absolute;top:8px;right:8px;width:40px;height:36px;padding:0;border-radius:12px;font-size:15px;color:var(--dim);background:rgba(12,14,19,.9);border:1px solid rgba(255,255,255,.1);z-index:5}
+  .touch #joyZone,.touch.teacher #joyZone{top:auto;bottom:0;left:0;width:31%;height:64%}
+  .touch #joy{left:22px;bottom:22px}
+  .touch.cheater #copyBtn,.touch.cheater #copyBtn.ready{right:18px;bottom:18px;width:96px;height:96px}
+  .touch.teacher #handinBtn{right:18px;bottom:18px;width:92px;height:92px}
+  .touch .itemBar{right:66px;bottom:66px}
+  .touch .itemBar .itemBtn{width:54px;height:54px;left:-27px;top:-27px}
+  .touch .itemBar .slot-drink{transform:translate(-84px,8px)}
+  .touch .itemBar .slot-smog,.touch .itemBar .slot-trap{transform:translate(-64px,-64px)}
+  .touch .itemBar .slot-stun{transform:translate(4px,-92px)}
+  .touch #leaveHallBtn{right:auto;left:auto;right:186px;bottom:14px;top:auto;width:78px;height:78px}
+  .touch .outBanner{bottom:auto;top:52px}
+  body.touch[data-screen=game] #toasts{top:52px;bottom:auto;left:auto;right:8px;transform:none;align-items:flex-end;width:min(260px,30vw)}
+  body.touch[data-screen=game] .toast{font-size:12.5px;padding:7px 12px;max-width:100%}
+  .touch .fxBar{top:auto;right:auto;left:8px;bottom:8px}
+  .touch #joy{bottom:56px}
+  .touch #intro{padding:10px}
+  .touch .introCard{max-height:calc(100vh - 20px);overflow:auto;padding:14px 20px 14px;max-width:560px}
+  .touch .introCard .introAv{width:50px;height:50px;margin-bottom:2px}
+  .touch .introRole{font-size:12px;margin:0}
+  .touch .introSub{font-size:26px;margin:0 0 2px;line-height:1.15}
+  .touch #introTips{margin:6px 0 8px;font-size:13px;line-height:1.35}
+  .touch #introTips li{margin:2px 0}
+  .touch #introBtn{padding:8px 30px;font-size:16px}
+}
+#intro{z-index:12}
