@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "960206934283",
+    "project_id": "exhall",
+    "storage_bucket": "exhall.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:960206934283:android:8a54449f58657630a0520e",
+        "android_client_info": {
+          "package_name": "com.sanketr.examhall"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "960206934283-9efrtujquan446dqf9adubtihavq3ej3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDa-cOBzfcmuHl9vjBRyt8MPrfPFwhPrkE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "960206934283-9efrtujquan446dqf9adubtihavq3ej3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
