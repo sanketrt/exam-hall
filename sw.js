@@ -1,7 +1,7 @@
 // Offline support: the game's own files are fetched fresh when online and served from this cache when not,
 // so a nearby (QR) game can start with no internet after one online visit.
-const CACHE = 'examhall-v4';
-const CORE = ['./', 'guide', 'privacy', 'style.css', 'site.webmanifest', 'img/logo.svg', 'img/icon-180.png', 'img/icon-512.png', 'js/attract.js','js/firebase-config.js','js/fx.js','js/icons.js','js/keys.js','js/looks.js','js/main.js','js/net.js','js/profile.js','js/qr.js','js/render.js','js/shop.js','js/sim.js','js/vendor/jsQR.js','js/vendor/peerjs.min.js','js/vendor/qrcode.js'];
+const CACHE = 'examhall-v5';
+const CORE = ['./', 'guide', 'privacy', 'terms', 'style.css', 'site.webmanifest', 'img/logo.svg', 'img/icon-180.png', 'img/icon-512.png', 'js/attract.js','js/firebase-config.js','js/fx.js','js/icons.js','js/keys.js','js/looks.js','js/main.js','js/net.js','js/profile.js','js/qr.js','js/render.js','js/shop.js','js/sim.js','js/vendor/jsQR.js','js/vendor/peerjs.min.js','js/vendor/qrcode.js'];
 const CDN = [];
 const KEEP = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com)\//; // cached once, used forever
 

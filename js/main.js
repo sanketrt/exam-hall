@@ -6,7 +6,7 @@ const IN_APP = !!window.Capacitor?.isNativePlatform?.();
 const SITE = IN_APP ? 'https://sanketr.com/exhall/' : location.origin + location.pathname;
 // The app has no short /guide address, and new windows don't work there: open guide.html in place. Caught at click time,
 // so links added later (like the one in the How to play card) work too.
-if (IN_APP) { document.body.classList.add('inapp'); document.addEventListener('click', e => { const a = e.target.closest?.('a[href="guide"], a[href^="guide#"], a[href="privacy"], a[href^="privacy#"]'); if (a) { e.preventDefault(); const h = a.getAttribute('href'), i = h.search(/#|$/); location.href = h.slice(0, i) + '.html' + h.slice(i); } }, true); }
+if (IN_APP) { document.body.classList.add('inapp'); document.addEventListener('click', e => { const a = e.target.closest?.('a[href="guide"], a[href^="guide#"], a[href="privacy"], a[href^="privacy#"], a[href="terms"]'); if (a) { e.preventDefault(); const h = a.getAttribute('href'), i = h.search(/#|$/); location.href = h.slice(0, i) + '.html' + h.slice(i); } }, true); }
 import { draw, toWorld, minimap } from './render.js';
 import { icon } from './icons.js';
 import { TOOLS, BINO_RANGE, DRINK_MUL, DRINK_SECS, SMOG_SECS, SMOG_LINGER, smogRange, STUN_SECS, stunRange, TRAP_N, TRAP_SECS, trapSpotOk, cleanLook, randomLook } from './looks.js';
